@@ -16,7 +16,8 @@ export POSTGRES_DB=taskflow POSTGRES_USER=postgres RABBITMQ_USER=taskflow
 export POSTGRES_HOST=localhost REDIS_HOST=localhost
 export POSTGRES_PORT=55432 REDIS_PORT=56379 API_PORT=53001
 # One machine plays every user, so the limits would only measure themselves.
-export RATE_LIMIT_AUTH=1000000 RATE_LIMIT_DEFAULT=1000000 LOG_LEVEL=warn COOKIE_SECURE=false
+export RATE_LIMIT_AUTH=1000000 RATE_LIMIT_DEFAULT=1000000 RATE_LIMIT_ACCOUNT=1000000
+export LOG_LEVEL=warn COOKIE_SECURE=false WEB_ORIGINS=http://localhost:5173
 export BASE_URL="http://localhost:$API_PORT"
 
 compose() { docker compose -p taskflow-load -f compose.yaml -f infra/load/compose.yaml "$@"; }
