@@ -123,6 +123,7 @@ services:
       TRUSTED_PROXIES: uniquelocal
       RATE_LIMIT_AUTH: ${RATE_LIMIT_AUTH:-10}
       RATE_LIMIT_DEFAULT: ${RATE_LIMIT_DEFAULT:-300}
+      RATE_LIMIT_REPORT: ${RATE_LIMIT_REPORT:-10}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     networks: [default, edge]
     depends_on:
@@ -173,7 +174,7 @@ services:
       dockerfile: apps/web/Dockerfile
     image: taskflow-web
     ports:
-      - "127.0.0.1:${WEB_PORT:-8088}:8080"
+      - "127.0.0.1:${WEB_PORT:-8088}:${WEB_LISTENER:-8080}"
     networks: [edge]
     depends_on:
       api: { condition: service_healthy }

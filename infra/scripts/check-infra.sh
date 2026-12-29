@@ -49,4 +49,14 @@ status=0
 docker compose exec -T redis sh -c 'env -u REDISCLI_AUTH redis-cli ping | grep -q PONG' >/dev/null 2>&1 || status=$?
 report "redis rejects anonymous clients" 1 "$status"
 
+# Otherwise anyone could escape the limits by changing a header.
+status=0
+if [ -n "$(docker compose ps -q web)" ]; then
+  docker compose exec -T web wget -qO /dev/null --header 'X-Forwarded-For: 203.0.113.77' \
+    http://127.0.0.1:8080/ || status=$?
+  sleep 1
+  if docker compose logs --since 1m web | grep -q '203\.0\.113\.77'; then status=1; fi
+  report "nginx ignores the address that a client claims" 0 "$status"
+fi
+
 [ "$failures" -eq 0 ] || { echo "$failures check(s) failed"; exit 1; }

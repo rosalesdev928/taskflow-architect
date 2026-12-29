@@ -131,6 +131,11 @@ const migrations: Record<string, Migration> = {
       await sql`ALTER TABLE app.outbox ADD COLUMN traceparent text`.execute(db);
     },
   },
+  '006_reports_user_index': {
+    async up(db) {
+      await sql`CREATE INDEX reports_user_idx ON analytics.reports (user_id)`.execute(db);
+    },
+  },
 };
 
 /** Applies pending migrations and returns their names. */

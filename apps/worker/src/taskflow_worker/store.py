@@ -26,7 +26,13 @@ WHERE fact.version < excluded.version
 """
 
 # A finished report never changes; a failed one is replaced when its event is replayed.
+# Old results go away here, so each user keeps a bounded number of them.
 SAVE_REPORT = """
+WITH expired AS (
+  DELETE FROM analytics.reports
+  WHERE user_id = %(user_id)s AND report_id <> %(report_id)s
+    AND generated_at < now() - interval '30 days'
+)
 INSERT INTO analytics.reports AS report
   (report_id, user_id, status, pending, completed, avg_resolution_seconds, generated_at)
 SELECT %(report_id)s, %(user_id)s, 'completed',

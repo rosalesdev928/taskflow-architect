@@ -155,6 +155,22 @@ def test_reports_no_average_without_completed_tasks(system: System) -> None:
     assert system.report(str(uuid4())) == ("completed", 0, 0, None, None)
 
 
+def test_forgets_reports_after_30_days(system: System) -> None:
+    system.start()
+    user = str(uuid4())
+    old, recent = str(uuid4()), str(uuid4())
+    with connect(system.database) as connection:
+        for report_id, days in ((old, 31), (recent, 29)):
+            connection.execute(
+                "INSERT INTO analytics.reports (report_id, user_id, status, generated_at)"
+                " VALUES (%s, %s, 'failed', now() - make_interval(days => %s))",
+                [report_id, user, days],
+            )
+    system.report(user)
+    assert system.find_report(old) is None
+    assert system.find_report(recent) is not None
+
+
 def test_ignores_duplicated_and_late_events(system: System) -> None:
     system.start()
     user = str(uuid4())

@@ -14,6 +14,8 @@ export interface AppConfig {
     windowSeconds: number;
     auth: number;
     default: number;
+    /** Reports per user: each one makes the worker read all their tasks. */
+    report: number;
     /** Login attempts per email, from any address. */
     account: number;
     accountWindowSeconds: number;
@@ -64,6 +66,7 @@ export function loadConfig(env: Env): AppConfig {
       windowSeconds: integer(env, 'RATE_LIMIT_WINDOW_SECONDS', 60),
       auth: integer(env, 'RATE_LIMIT_AUTH', 10),
       default: integer(env, 'RATE_LIMIT_DEFAULT', 300),
+      report: integer(env, 'RATE_LIMIT_REPORT', 10),
       account: integer(env, 'RATE_LIMIT_ACCOUNT', 20),
       accountWindowSeconds: integer(env, 'RATE_LIMIT_ACCOUNT_WINDOW_SECONDS', 15 * 60),
     },

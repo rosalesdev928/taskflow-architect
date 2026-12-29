@@ -10,7 +10,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { FastifyReply } from 'fastify';
-import { UserId } from '../../shared/http/decorators.js';
+import { RateLimit, UserId } from '../../shared/http/decorators.js';
 import { GetReport } from '../application/get-report.js';
 import { RequestReport } from '../application/request-report.js';
 import { ReportResponse } from './report.dto.js';
@@ -27,6 +27,7 @@ export class ReportsController {
 
   @Post()
   @HttpCode(202)
+  @RateLimit('report')
   @ApiAcceptedResponse({
     type: ReportResponse,
     description: 'Poll the Location header',

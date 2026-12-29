@@ -87,6 +87,7 @@ jobs:
         env:
           RATE_LIMIT_AUTH: 5000
           RATE_LIMIT_DEFAULT: 5000
+          RATE_LIMIT_REPORT: 5000
       - run: bash infra/scripts/check-infra.sh
       - name: Scan images
         run: |

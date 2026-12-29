@@ -1,10 +1,18 @@
 import type { Db } from '../../shared/infrastructure/database.js';
 import type { Report, ReportRepository, ReportRequest } from '../application/ports.js';
 
+// The worker applies the same limit to the results.
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
 export class KyselyReportRepository implements ReportRepository {
   constructor(private readonly db: Db) {}
 
   async insert(request: ReportRequest): Promise<void> {
+    await this.db
+      .deleteFrom('app.report_requests')
+      .where('user_id', '=', request.userId)
+      .where('requested_at', '<', new Date(request.requestedAt.getTime() - RETENTION_MS))
+      .execute();
     await this.db
       .insertInto('app.report_requests')
       .values({ id: request.id, user_id: request.userId, requested_at: request.requestedAt })

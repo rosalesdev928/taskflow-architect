@@ -27,6 +27,7 @@ export async function startApp(
       windowSeconds: 60,
       auth: 10_000,
       default: 10_000,
+      report: 10_000,
       account: 10_000,
       accountWindowSeconds: 60,
     },

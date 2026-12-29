@@ -8,7 +8,7 @@ export const IS_PUBLIC = 'isPublic';
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
 export const RATE_LIMIT = 'rateLimit';
-export type RateLimitPolicy = 'auth' | 'default' | 'none';
+export type RateLimitPolicy = 'auth' | 'default' | 'report' | 'none';
 export const RateLimit = (policy: RateLimitPolicy) => SetMetadata(RATE_LIMIT, policy);
 
 export const UserId = createParamDecorator((_data: unknown, context: ExecutionContext): string => {

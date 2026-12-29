@@ -21,6 +21,7 @@ export type Report = ReportRequest &
   );
 
 export interface ReportRepository {
+  /** Also drops the user's requests that are too old to matter. */
   insert(request: ReportRequest): Promise<void>;
   find(userId: string, id: string): Promise<Report | null>;
 }

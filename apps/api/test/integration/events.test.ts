@@ -154,6 +154,39 @@ describe('reports', () => {
     expect((await stranger('GET', `/reports/${done.id}`)).status).toBe(404);
   });
 
+  it('have their own limit per user', async () => {
+    const rateLimit = {
+      windowSeconds: 60,
+      auth: 10_000,
+      default: 10_000,
+      report: 2,
+      account: 10_000,
+      accountWindowSeconds: 60,
+    };
+    const limited = await startApp({ rateLimit });
+    const [{ request: one }, { request: other }] = [await signUp(limited), await signUp(limited)];
+    const statuses = [];
+    for (let i = 0; i < 3; i++) statuses.push((await one('POST', '/reports')).status);
+    expect(statuses).toEqual([202, 202, 429]);
+    expect((await one('GET', '/tasks')).status).toBe(200);
+    expect((await other('POST', '/reports')).status).toBe(202);
+    await limited.close();
+  });
+
+  it('are forgotten after 30 days', async () => {
+    const [old, recent] = [await requestReport(), await requestReport()];
+    const age = (id: string, days: number) =>
+      db
+        .updateTable('app.report_requests')
+        .set({ requested_at: new Date(Date.now() - days * 86_400_000) })
+        .where('id', '=', id)
+        .execute();
+    await Promise.all([age(old.id, 31), age(recent.id, 29)]);
+    await requestReport();
+    expect((await request('GET', `/reports/${old.id}`)).status).toBe(404);
+    expect((await request('GET', `/reports/${recent.id}`)).status).toBe(200);
+  });
+
   it('cannot be written by the API role', async () => {
     await expect(sql`DELETE FROM analytics.reports`.execute(db)).rejects.toThrow('permission');
   });
