@@ -1,0 +1,20 @@
+# Findings accepted on purpose, each with its reason.
+misconfigurations:
+  - id: AWS-0054
+    statement: Plain HTTP only between CloudFront and the private balancer. TLS there needs an own domain.
+  - id: AWS-0104
+    statement: Only port 443, to pull images and to reach the AWS APIs through the NAT gateway.
+  - id: AWS-0011
+    statement: The API limits requests by itself. A WAF is the first thing to add with real traffic.
+  - id: AWS-0010
+    statement: The API logs every request. Access logs of static files do not pay for their cost yet.
+  - id: AWS-0178
+    statement: Flow logs are charged by volume. Turn them on when investigating a network problem.
+  - id: AWS-0132
+    statement: The bucket only holds the public files of the web app, encrypted with the key of S3.
+  - id: AWS-0095
+    statement: Alarms carry no private data, and CloudWatch cannot publish to a topic that uses the default key.
+  - id: AWS-0176
+    statement: Services log in with their own role and a password from Secrets Manager.
+  - id: AWS-0070
+    statement: Audit logs exist only for ActiveMQ, not for RabbitMQ.
