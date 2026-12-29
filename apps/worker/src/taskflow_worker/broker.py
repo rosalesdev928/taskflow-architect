@@ -1,4 +1,5 @@
 import json
+import ssl
 from collections.abc import Mapping
 from pathlib import Path
 from queue import Empty, SimpleQueue
@@ -33,7 +34,9 @@ def declare(channel: Channel, topology: Topology) -> None:
 
 
 def connection_parameters(broker: Broker) -> pika.ConnectionParameters:
+    tls = pika.SSLOptions(ssl.create_default_context(), broker.host) if broker.tls else None
     return pika.ConnectionParameters(
+        ssl_options=tls,
         host=broker.host,
         port=broker.port,
         credentials=pika.PlainCredentials(broker.user, broker.password),

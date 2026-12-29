@@ -21,6 +21,7 @@ class Broker:
     port: int
     user: str
     password: str
+    tls: bool = False
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,7 @@ def load_config(env: Mapping[str, str] = os.environ) -> Config:
             port=int(env.get("RABBITMQ_PORT") or 5672),
             user=required("RABBITMQ_USER"),
             password=required("RABBITMQ_PASSWORD"),
+            tls=env.get("RABBITMQ_TLS") == "true",
         ),
         contracts_dir=Path(env.get("CONTRACTS_DIR") or REPO_CONTRACTS),
         log_level=(env.get("LOG_LEVEL") or "info").upper(),

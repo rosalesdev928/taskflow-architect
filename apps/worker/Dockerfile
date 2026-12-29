@@ -11,6 +11,8 @@ FROM python:3.14-slim-trixie
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
   && pip uninstall --yes --root-user-action=ignore pip \
   && useradd --system --uid 10001 --no-create-home worker
+# Certificates of Amazon RDS, used only when PGSSLMODE asks for verification.
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /etc/ssl/rds.pem
 COPY --from=build /app/.venv /app/.venv
 COPY contracts /contracts
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 CONTRACTS_DIR=/contracts

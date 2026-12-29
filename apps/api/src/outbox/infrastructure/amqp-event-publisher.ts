@@ -59,10 +59,17 @@ export class AmqpEventPublisher implements EventPublisher {
   }
 
   private async connect(): Promise<Session> {
-    const { host, port, user, password } = this.config;
+    const { host, port, user, password, tls } = this.config;
     const connection = await amqp.connect(
-      { hostname: host, port, username: user, password, heartbeat: 10 },
-      { timeout: CONNECT_TIMEOUT_MS },
+      {
+        protocol: tls ? 'amqps' : 'amqp',
+        hostname: host,
+        port,
+        username: user,
+        password,
+        heartbeat: 10,
+      },
+      { timeout: CONNECT_TIMEOUT_MS, servername: host },
     );
     // An 'error' without a listener would end the process; 'close' always follows it.
     connection.on('error', () => undefined);

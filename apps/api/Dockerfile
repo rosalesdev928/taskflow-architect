@@ -21,6 +21,8 @@ ENV NODE_ENV=production
 # Security updates newer than the base image, and no package manager at run time.
 RUN apk upgrade --no-cache \
   && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx
+# Certificates of Amazon RDS, used only when PGSSLMODE asks for verification.
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /etc/ssl/rds.pem
 WORKDIR /repo
 COPY --from=dependencies /repo/node_modules node_modules
 COPY contracts contracts

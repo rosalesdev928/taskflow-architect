@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs once, when the data volume is empty. One schema and one login role per service.
+# Runs once: with an empty data volume in Compose, as a one-off task in AWS. One schema and one login role per service.
 set -eu
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
@@ -9,6 +9,9 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
 CREATE ROLE taskflow_migrator LOGIN PASSWORD :'migrator_password';
 CREATE ROLE taskflow_api LOGIN PASSWORD :'api_password';
 CREATE ROLE taskflow_worker LOGIN PASSWORD :'worker_password';
+
+-- Managed databases have no superuser: the administrator must join the role to act for it.
+GRANT taskflow_migrator TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
 CREATE SCHEMA app AUTHORIZATION taskflow_migrator;
 CREATE SCHEMA analytics AUTHORIZATION taskflow_migrator;

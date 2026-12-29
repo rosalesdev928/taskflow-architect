@@ -2,7 +2,7 @@ export interface AppConfig {
   port: number;
   logLevel: string;
   db: { host: string; port: number; database: string; user: string; password: string };
-  redis: { host: string; port: number; password: string };
+  redis: { host: string; port: number; password: string; tls: boolean };
   jwtSecret: string;
   accessTokenTtlSeconds: number;
   refreshTokenTtlSeconds: number;
@@ -23,7 +23,7 @@ export interface AppConfig {
 export interface RelayConfig {
   logLevel: string;
   db: AppConfig['db'];
-  rabbitmq: { host: string; port: number; user: string; password: string };
+  rabbitmq: { host: string; port: number; user: string; password: string; tls: boolean };
   pollMs: number;
   /** Touched while the relay is alive; container health checks watch its age. */
   heartbeatFile: string | undefined;
@@ -52,6 +52,7 @@ export function loadConfig(env: Env): AppConfig {
       host: env.REDIS_HOST || 'localhost',
       port: integer(env, 'REDIS_PORT', 6379),
       password: required(env, 'REDIS_PASSWORD'),
+      tls: env.REDIS_TLS === 'true',
     },
     jwtSecret,
     accessTokenTtlSeconds: integer(env, 'ACCESS_TOKEN_TTL_SECONDS', 15 * 60),
@@ -78,12 +79,14 @@ export function loadRelayConfig(env: Env): RelayConfig {
       port: integer(env, 'RABBITMQ_PORT', 5672),
       user: required(env, 'RABBITMQ_USER'),
       password: required(env, 'RABBITMQ_PASSWORD'),
+      tls: env.RABBITMQ_TLS === 'true',
     },
     pollMs: integer(env, 'OUTBOX_POLL_MS', 500),
     heartbeatFile: env.HEARTBEAT_FILE,
   };
 }
 
+/** PostgreSQL reads the standard PGSSLMODE by itself. */
 export function loadDbConfig(env: Env, user: string, passwordVariable: string): AppConfig['db'] {
   return {
     host: env.POSTGRES_HOST || 'localhost',

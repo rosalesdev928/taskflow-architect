@@ -61,12 +61,14 @@ export default async function setup(project: TestProject) {
     host: redis.getHost(),
     port: redis.getMappedPort(6379),
     password: PASSWORD,
+    tls: false,
   });
   project.provide('rabbitmq', {
     host: rabbitmq.getHost(),
     port: rabbitmq.getMappedPort(5672),
     user: 'taskflow',
     password: PASSWORD,
+    tls: false,
     containerId: rabbitmq.getId(),
   });
   return () => Promise.all([postgres.stop(), redis.stop(), rabbitmq.stop()]).then(() => undefined);
