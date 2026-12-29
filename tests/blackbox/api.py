@@ -96,8 +96,8 @@ def check_response(response: httpx.Response) -> None:
         assert problem["requestId"] == response.headers["x-request-id"]
 
     documented = documented_responses(request.method, request.url.path)
-    documented_response: Json = documented.get(
-        str(response.status_code), documented.get("default", {})
+    documented_response: Json = (
+        documented.get(str(response.status_code)) or documented.get("default") or {}
     )
     content: Json = documented_response.get("content", {})
     if content:
