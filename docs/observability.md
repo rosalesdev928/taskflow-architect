@@ -20,15 +20,15 @@ Los servicios usan OpenTelemetry, así que cambiar Prometheus o Tempo por otro p
 
 ## Panel
 
-| Gráfico | Responde a |
-| --- | --- |
-| Requests per second, Requests by status | ¿Cuánto se usa? |
-| Failed requests (5xx) | ¿Está fallando? |
-| Slowest 5% by route | ¿Qué ruta es lenta? |
-| Oldest event in the outbox, Events waiting in the outbox | ¿El relay publica? |
-| Messages waiting | ¿El worker va al día? |
-| Dead letters | ¿Hay mensajes que revisar? |
-| Events processed by outcome, Slowest 5% of events | ¿Cómo trabaja el worker? |
+| Gráfico                                                  | Responde a                 |
+| -------------------------------------------------------- | -------------------------- |
+| Requests per second, Requests by status                  | ¿Cuánto se usa?            |
+| Failed requests (5xx)                                    | ¿Está fallando?            |
+| Slowest 5% by route                                      | ¿Qué ruta es lenta?        |
+| Oldest event in the outbox, Events waiting in the outbox | ¿El relay publica?         |
+| Messages waiting                                         | ¿El worker va al día?      |
+| Dead letters                                             | ¿Hay mensajes que revisar? |
+| Events processed by outcome, Slowest 5% of events        | ¿Cómo trabaja el worker?   |
 
 ## Seguir una solicitud
 
@@ -46,14 +46,14 @@ La API, el relay y el worker escriben una línea JSON por suceso. Docker guarda 
 
 ## Alertas
 
-| Alerta | Se activa cuando |
-| --- | --- |
-| `DeadLetters` | Hay mensajes fallidos |
+| Alerta               | Se activa cuando                                                |
+| -------------------- | --------------------------------------------------------------- |
+| `DeadLetters`        | Hay mensajes fallidos                                           |
 | `EventsNotPublished` | Un evento lleva más de un minuto esperando, durante otro minuto |
-| `RelaySilent` | El relay no informa durante 3 minutos |
-| `WorkerBehind` | Hay más de 1000 mensajes en espera durante 5 minutos |
-| `ApiErrors` | Más del 2 % de las solicitudes falla |
-| `ApiSlow` | El p95 supera 0.5 segundos durante 5 minutos |
+| `RelaySilent`        | El relay no informa durante 3 minutos                           |
+| `WorkerBehind`       | Hay más de 1000 mensajes en espera durante 5 minutos            |
+| `ApiErrors`          | Más del 2 % de las solicitudes falla                            |
+| `ApiSlow`            | El p95 supera 0.5 segundos durante 5 minutos                    |
 
 Se ven en Grafana, en **Alerting**. Enviarlas por correo o chat requiere agregar Alertmanager. Las reglas están en [`alerts.yml`](../infra/observability/alerts.yml).
 

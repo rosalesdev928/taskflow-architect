@@ -6,13 +6,13 @@ A Python process that receives the events from RabbitMQ, keeps the metrics and c
 
 ## Events
 
-| Event | When | What the worker does |
-| --- | --- | --- |
-| `task.created` | A task is created | Stores its dates |
-| `task.completed` | It is completed | Stores the completion date |
-| `task.reopened` | A completed one is reopened | Removes the completion date |
-| `task.deleted` | It is deleted | Leaves it out of the metrics |
-| `report.requested` | A report is requested | Computes and stores the result |
+| Event              | When                        | What the worker does           |
+| ------------------ | --------------------------- | ------------------------------ |
+| `task.created`     | A task is created           | Stores its dates               |
+| `task.completed`   | It is completed             | Stores the completion date     |
+| `task.reopened`    | A completed one is reopened | Removes the completion date    |
+| `task.deleted`     | It is deleted               | Leaves it out of the metrics   |
+| `report.requested` | A report is requested       | Computes and stores the result |
 
 The format is in [`events.v1.schema.json`](../contracts/events.v1.schema.json). The API and the worker test their code against the same examples, so neither can change it alone. Events do not include the title or the description.
 
@@ -56,14 +56,14 @@ docker compose exec worker python -m taskflow_worker.replay --limit 50   # retur
 
 ## Code
 
-| File | Contents |
-| --- | --- |
-| `consumer.py` | Receives, confirms, retries and discards |
-| `events.py` | Models and validation of the events |
-| `handlers.py` | One function per event type |
-| `store.py` | SQL queries |
-| `broker.py` | Connection, queues and confirmed publishing |
-| `replay.py` | Replay of failed messages |
-| `config.py`, `log.py`, `telemetry.py` | Settings, JSON logs and metrics |
+| File                                  | Contents                                    |
+| ------------------------------------- | ------------------------------------------- |
+| `consumer.py`                         | Receives, confirms, retries and discards    |
+| `events.py`                           | Models and validation of the events         |
+| `handlers.py`                         | One function per event type                 |
+| `store.py`                            | SQL queries                                 |
+| `broker.py`                           | Connection, queues and confirmed publishing |
+| `replay.py`                           | Replay of failed messages                   |
+| `config.py`, `log.py`, `telemetry.py` | Settings, JSON logs and metrics             |
 
 When it stops, the worker finishes the current message; the others go back to the queue. Several can run at once: `docker compose up -d --scale worker=3`.

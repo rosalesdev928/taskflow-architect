@@ -69,12 +69,12 @@ In the load test, 95% of the reports took less than 0.62 seconds in total. In th
 
 ## When something fails
 
-| Failure | What the user sees | What the system does |
-| --- | --- | --- |
-| RabbitMQ down | Tasks work; the report waits | Events stay in the outbox. The relay retries at growing intervals, up to 10 seconds |
-| Worker down | Same as above | Messages wait in the queue |
-| Redis down | Nothing | Each API process counts the limits in its memory |
-| PostgreSQL down | An error message with a retry option | The API reports itself as not ready; the worker waits without using up retries |
-| API down | An error message; the session is kept | Nginx answers with an error in the same format as the API |
-| A message with an error | The report shows as failed and another can be requested | 5 attempts, then the dead letter queue. See [Worker](worker.en.md) |
-| A process killed halfway | Nothing | What was not confirmed goes back to the queue or the outbox |
+| Failure                  | What the user sees                                      | What the system does                                                                |
+| ------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| RabbitMQ down            | Tasks work; the report waits                            | Events stay in the outbox. The relay retries at growing intervals, up to 10 seconds |
+| Worker down              | Same as above                                           | Messages wait in the queue                                                          |
+| Redis down               | Nothing                                                 | Each API process counts the limits in its memory                                    |
+| PostgreSQL down          | An error message with a retry option                    | The API reports itself as not ready; the worker waits without using up retries      |
+| API down                 | An error message; the session is kept                   | Nginx answers with an error in the same format as the API                           |
+| A message with an error  | The report shows as failed and another can be requested | 5 attempts, then the dead letter queue. See [Worker](worker.en.md)                  |
+| A process killed halfway | Nothing                                                 | What was not confirmed goes back to the queue or the outbox                         |

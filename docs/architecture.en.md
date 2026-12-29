@@ -4,16 +4,16 @@
 
 ## Services
 
-| Service | Technology | Responsibility |
-| --- | --- | --- |
-| `web` | Nginx and React | Serves the frontend and forwards `/api`. It is the only entrance. |
-| `api` | TypeScript, NestJS 12 on Fastify | Users, sessions, tasks, projects and report requests. |
-| `relay` | TypeScript, same image as the API | Takes the events from the database to RabbitMQ. |
-| `worker` | Python 3.14 | Keeps the metrics and computes the reports. |
-| `migrate` | Same image as the API | Updates the tables and exits, before the rest starts. |
-| `postgres` | PostgreSQL 18 | Schema `app` for the API and `analytics` for the worker. |
-| `rabbitmq` | RabbitMQ 4 | Event queue, retries and failed messages. |
-| `redis` | Redis 8 | Counters of the rate limits. It holds no business data. |
+| Service    | Technology                        | Responsibility                                                    |
+| ---------- | --------------------------------- | ----------------------------------------------------------------- |
+| `web`      | Nginx and React                   | Serves the frontend and forwards `/api`. It is the only entrance. |
+| `api`      | TypeScript, NestJS 12 on Fastify  | Users, sessions, tasks, projects and report requests.             |
+| `relay`    | TypeScript, same image as the API | Takes the events from the database to RabbitMQ.                   |
+| `worker`   | Python 3.14                       | Keeps the metrics and computes the reports.                       |
+| `migrate`  | Same image as the API             | Updates the tables and exits, before the rest starts.             |
+| `postgres` | PostgreSQL 18                     | Schema `app` for the API and `analytics` for the worker.          |
+| `rabbitmq` | RabbitMQ 4                        | Event queue, retries and failed messages.                         |
+| `redis`    | Redis 8                           | Counters of the rate limits. It holds no business data.           |
 
 The `web` container is in a network where it only reaches the API, not the databases or the queue.
 
@@ -49,26 +49,26 @@ The `*.module.ts` files are the only place where the pieces are joined. A lint r
 
 ## SOLID
 
-| Principle | Where to see it |
-| --- | --- |
-| Single responsibility | One class per use case: `CreateTask`, `PlaceTask`, `DeleteTask`. |
-| Open/closed | A new event in the worker is added to `HANDLERS`; the consumer does not change. |
-| Liskov substitution | The real repository and the one used in tests fulfil the same contract. |
+| Principle             | Where to see it                                                                               |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| Single responsibility | One class per use case: `CreateTask`, `PlaceTask`, `DeleteTask`.                              |
+| Open/closed           | A new event in the worker is added to `HANDLERS`; the consumer does not change.               |
+| Liskov substitution   | The real repository and the one used in tests fulfil the same contract.                       |
 | Interface segregation | `Login` only receives users, passwords, sessions and tokens. There is no catch-all interface. |
-| Dependency inversion | Use cases depend on their own interfaces; the infrastructure implements them. |
+| Dependency inversion  | Use cases depend on their own interfaces; the infrastructure implements them.                 |
 
 ## Decisions
 
-| Decision | Reason | Rejected alternative |
-| --- | --- | --- |
-| Asynchronous report (`202`) | The API answers at once, even if the computation is slow or the worker is down. | Calling the worker over REST: both would have to be available at the same time. |
-| RabbitMQ with quorum queues | It confirms every message and offers retries and a dead letter queue without extra code. | Kafka: made for volumes and replays that are not needed here. |
-| Relay as its own process | If the queue fails, the API does not notice. Each one scales separately. | Publishing from the API after saving: it can lose events. |
-| One database, two schemas | Each service has its user and its tables, with a single database to maintain. | Two databases: more cost without a benefit at this scale. |
-| Events with the full state and its version | Duplicates and disorder are harmless: the highest version wins. | Events with only the change: they would demand strict order. |
-| A version on each task | Two people cannot overwrite each other without knowing. | Locking the task while someone edits it. |
-| Kysely | Visible SQL, with types checked at compile time. | A full ORM: it hides the queries that matter here. |
-| NestJS on Fastify | Dependency injection and OpenAPI already solved. | Fastify alone: that structure would have to be built. |
+| Decision                                   | Reason                                                                                   | Rejected alternative                                                            |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Asynchronous report (`202`)                | The API answers at once, even if the computation is slow or the worker is down.          | Calling the worker over REST: both would have to be available at the same time. |
+| RabbitMQ with quorum queues                | It confirms every message and offers retries and a dead letter queue without extra code. | Kafka: made for volumes and replays that are not needed here.                   |
+| Relay as its own process                   | If the queue fails, the API does not notice. Each one scales separately.                 | Publishing from the API after saving: it can lose events.                       |
+| One database, two schemas                  | Each service has its user and its tables, with a single database to maintain.            | Two databases: more cost without a benefit at this scale.                       |
+| Events with the full state and its version | Duplicates and disorder are harmless: the highest version wins.                          | Events with only the change: they would demand strict order.                    |
+| A version on each task                     | Two people cannot overwrite each other without knowing.                                  | Locking the task while someone edits it.                                        |
+| Kysely                                     | Visible SQL, with types checked at compile time.                                         | A full ORM: it hides the queries that matter here.                              |
+| NestJS on Fastify                          | Dependency injection and OpenAPI already solved.                                         | Fastify alone: that structure would have to be built.                           |
 
 ## Known limits
 

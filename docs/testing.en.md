@@ -6,17 +6,17 @@
 
 Last full run: December 29, 2026.
 
-| Suite | Tests | Tool | Needs |
-| --- | --- | --- | --- |
-| Contracts | 22 | Vitest | Nothing |
-| API, unit | 38 | Vitest | Nothing |
-| API, integration | 120 | Vitest and Testcontainers | Docker |
-| Worker | 47 | pytest and Testcontainers | Docker and the compiled API |
-| Frontend | 66 | Vitest and Testing Library | Nothing |
-| Black box | 85 | pytest | The running system |
-| Browser | 21 | Playwright and axe | The running system |
-| Infrastructure | 9 | Bash script | The running system |
-| Load | 7 thresholds | k6 | Docker and k6 |
+| Suite            | Tests        | Tool                       | Needs                       |
+| ---------------- | ------------ | -------------------------- | --------------------------- |
+| Contracts        | 22           | Vitest                     | Nothing                     |
+| API, unit        | 38           | Vitest                     | Nothing                     |
+| API, integration | 120          | Vitest and Testcontainers  | Docker                      |
+| Worker           | 47           | pytest and Testcontainers  | Docker and the compiled API |
+| Frontend         | 66           | Vitest and Testing Library | Nothing                     |
+| Black box        | 85           | pytest                     | The running system          |
+| Browser          | 21           | Playwright and axe         | The running system          |
+| Infrastructure   | 9            | Bash script                | The running system          |
+| Load             | 7 thresholds | k6                         | Docker and k6               |
 
 The integration tests use real PostgreSQL, Redis and RabbitMQ in temporary containers, not simulations.
 
@@ -58,6 +58,7 @@ Afterwards, `docker compose up --wait -d` brings the normal limits back. These t
 **API, unit.** The rules of the tasks, the settings, the tokens and the limits, without a database.
 
 **API, integration.** The hard cases:
+
 - several edits, registrations or creations at once;
 - refreshing and signing out at the same time;
 - the task and its event are saved together or not at all;
@@ -77,10 +78,10 @@ Afterwards, `docker compose up --wait -d` brings the normal limits back. These t
 
 [`ci.yml`](../.github/workflows/ci.yml) runs on every pull request and on `main`:
 
-| Job | What it does |
-| --- | --- |
-| `quality` | Style, types, build, tests and npm audit |
-| `worker` | Style, types, tests and Python audit |
-| `secrets` | Looks for secrets in the whole history |
-| `system` | Starts everything and runs infrastructure, Trivy, black-box and browser tests |
-| `terraform` | Format, validation, tests and security analysis of AWS |
+| Job         | What it does                                                                  |
+| ----------- | ----------------------------------------------------------------------------- |
+| `quality`   | Style, types, build, tests and npm audit                                      |
+| `worker`    | Style, types, tests and Python audit                                          |
+| `secrets`   | Looks for secrets in the whole history                                        |
+| `system`    | Starts everything and runs infrastructure, Trivy, black-box and browser tests |
+| `terraform` | Format, validation, tests and security analysis of AWS                        |

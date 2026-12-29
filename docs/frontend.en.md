@@ -6,11 +6,11 @@ React 19 with Vite, served by Nginx as static files.
 
 ## Screens
 
-| Screen | What it offers |
-| --- | --- |
-| Sign-in | Enter or create an account |
-| Board | See the tasks by status, drag them and add them quickly |
-| List | The same tasks in rows, filtered by status |
+| Screen   | What it offers                                                     |
+| -------- | ------------------------------------------------------------------ |
+| Sign-in  | Enter or create an account                                         |
+| Board    | See the tasks by status, drag them and add them quickly            |
+| List     | The same tasks in rows, filtered by status                         |
 | Overview | Totals, overdue, completed in 14 days and the report of the worker |
 
 ![Sign-in](images/login.png)
@@ -23,14 +23,14 @@ The search (`Ctrl K` or `⌘ K`), the priority and the project filter the board 
 
 ## Organization
 
-| Folder or file | Contents |
-| --- | --- |
-| `http.ts` | One request: a 15-second limit and uniform errors |
-| `session.ts` | Sign in, sign out and refresh the token |
-| `api.ts` | One function per endpoint, with its types |
-| `auth`, `tasks`, `projects`, `overview`, `reports` | One folder per feature |
-| `i18n` | Texts in Spanish and English |
-| `styles` | Own CSS, without a framework |
+| Folder or file                                     | Contents                                          |
+| -------------------------------------------------- | ------------------------------------------------- |
+| `http.ts`                                          | One request: a 15-second limit and uniform errors |
+| `session.ts`                                       | Sign in, sign out and refresh the token           |
+| `api.ts`                                           | One function per endpoint, with its types         |
+| `auth`, `tasks`, `projects`, `overview`, `reports` | One folder per feature                            |
+| `i18n`                                             | Texts in Spanish and English                      |
+| `styles`                                           | Own CSS, without a framework                      |
 
 ## Data
 

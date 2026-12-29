@@ -69,12 +69,12 @@ En la prueba de carga, el 95 % de los reportes tardó menos de 0.62 segundos en 
 
 ## Cuando algo falla
 
-| Falla | Qué ve el usuario | Qué hace el sistema |
-| --- | --- | --- |
-| RabbitMQ caído | Las tareas funcionan; el reporte espera | Los eventos quedan en el outbox. El relay reintenta cada vez más espaciado, hasta 10 segundos |
-| Worker caído | Igual que el anterior | Los mensajes esperan en la cola |
-| Redis caído | Nada | Cada proceso de la API cuenta los límites en su memoria |
-| PostgreSQL caído | Un mensaje de error con opción de reintentar | La API se marca como no disponible; el worker espera sin gastar reintentos |
-| API caída | Un mensaje de error; la sesión se conserva | Nginx responde un error con el mismo formato que la API |
-| Mensaje con error | El reporte aparece como fallido y puede pedir otro | 5 intentos, y luego a la cola de fallidos. Ver [Worker](worker.md) |
-| Proceso detenido a mitad | Nada | Lo no confirmado vuelve a la cola o al outbox |
+| Falla                    | Qué ve el usuario                                  | Qué hace el sistema                                                                           |
+| ------------------------ | -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| RabbitMQ caído           | Las tareas funcionan; el reporte espera            | Los eventos quedan en el outbox. El relay reintenta cada vez más espaciado, hasta 10 segundos |
+| Worker caído             | Igual que el anterior                              | Los mensajes esperan en la cola                                                               |
+| Redis caído              | Nada                                               | Cada proceso de la API cuenta los límites en su memoria                                       |
+| PostgreSQL caído         | Un mensaje de error con opción de reintentar       | La API se marca como no disponible; el worker espera sin gastar reintentos                    |
+| API caída                | Un mensaje de error; la sesión se conserva         | Nginx responde un error con el mismo formato que la API                                       |
+| Mensaje con error        | El reporte aparece como fallido y puede pedir otro | 5 intentos, y luego a la cola de fallidos. Ver [Worker](worker.md)                            |
+| Proceso detenido a mitad | Nada                                               | Lo no confirmado vuelve a la cola o al outbox                                                 |

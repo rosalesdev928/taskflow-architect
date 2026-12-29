@@ -38,34 +38,34 @@ Guardar una tarea y avisar al worker ocurre en una sola transacción. Si RabbitM
 
 ## Decisiones y patrones
 
-| Patrón | Para qué se usa |
-| --- | --- |
-| Puertos y adaptadores | Las reglas de negocio no conocen NestJS, SQL ni RabbitMQ. |
-| Repository | Los casos de uso se prueban sin base de datos. |
-| Unit of Work | La tarea, su historial y su evento se guardan juntos, o no se guarda nada. |
-| Transactional Outbox | Ningún evento se pierde entre la base de datos y la cola. |
-| Strategy | El worker elige el manejador según el tipo de evento, sin cadenas de `if`. |
+| Patrón                | Para qué se usa                                                            |
+| --------------------- | -------------------------------------------------------------------------- |
+| Puertos y adaptadores | Las reglas de negocio no conocen NestJS, SQL ni RabbitMQ.                  |
+| Repository            | Los casos de uso se prueban sin base de datos.                             |
+| Unit of Work          | La tarea, su historial y su evento se guardan juntos, o no se guarda nada. |
+| Transactional Outbox  | Ningún evento se pierde entre la base de datos y la cola.                  |
+| Strategy              | El worker elige el manejador según el tipo de evento, sin cadenas de `if`. |
 
 Los motivos, las alternativas descartadas y cómo se aplica SOLID están en [Arquitectura](docs/architecture.md).
 
 ## Documentos
 
-| Documento | Contenido |
-| --- | --- |
-| [Ejecutar el proyecto](docs/running.md) | Requisitos, puertos, configuración, desarrollo local y problemas comunes |
-| [Arquitectura](docs/architecture.md) | Servicios, capas, patrones, SOLID y decisiones |
-| [Cómo funciona](docs/how-it-works.md) | Recorridos completos: sesión, tareas, reporte y qué pasa cuando algo falla |
-| [Base de datos](docs/database.md) | Tablas, relaciones, índices, permisos y migraciones |
-| [API](docs/api.md) | Endpoints, errores, paginación, versiones y ejemplos |
-| [Worker](docs/worker.md) | Eventos, métricas, reintentos y mensajes fallidos |
-| [Frontend](docs/frontend.md) | Pantallas, sesión, datos, idiomas y accesibilidad |
-| [Seguridad](docs/security.md) | Controles, permisos y riesgos aceptados |
-| [Pruebas](docs/testing.md) | Qué prueba cada suite, cómo correrla y CI |
-| [Rendimiento](docs/performance.md) | Resultados medidos con un millón de tareas |
-| [Observabilidad](docs/observability.md) | Logs, métricas, trazas y alertas |
-| [Linux](docs/linux.md) | Instalación en un servidor, usuarios, permisos, Nginx y copias de seguridad |
-| [AWS](docs/aws.md) | Diagrama y Terraform; no está desplegado |
-| [Fases](docs/phases.md) | Cómo se construyó, paso a paso |
+| Documento                               | Contenido                                                                   |
+| --------------------------------------- | --------------------------------------------------------------------------- |
+| [Ejecutar el proyecto](docs/running.md) | Requisitos, puertos, configuración, desarrollo local y problemas comunes    |
+| [Arquitectura](docs/architecture.md)    | Servicios, capas, patrones, SOLID y decisiones                              |
+| [Cómo funciona](docs/how-it-works.md)   | Recorridos completos: sesión, tareas, reporte y qué pasa cuando algo falla  |
+| [Base de datos](docs/database.md)       | Tablas, relaciones, índices, permisos y migraciones                         |
+| [API](docs/api.md)                      | Endpoints, errores, paginación, versiones y ejemplos                        |
+| [Worker](docs/worker.md)                | Eventos, métricas, reintentos y mensajes fallidos                           |
+| [Frontend](docs/frontend.md)            | Pantallas, sesión, datos, idiomas y accesibilidad                           |
+| [Seguridad](docs/security.md)           | Controles, permisos y riesgos aceptados                                     |
+| [Pruebas](docs/testing.md)              | Qué prueba cada suite, cómo correrla y CI                                   |
+| [Rendimiento](docs/performance.md)      | Resultados medidos con un millón de tareas                                  |
+| [Observabilidad](docs/observability.md) | Logs, métricas, trazas y alertas                                            |
+| [Linux](docs/linux.md)                  | Instalación en un servidor, usuarios, permisos, Nginx y copias de seguridad |
+| [AWS](docs/aws.md)                      | Diagrama y Terraform; no está desplegado                                    |
+| [Fases](docs/phases.md)                 | Cómo se construyó, paso a paso                                              |
 
 ## Estructura
 

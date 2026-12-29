@@ -6,17 +6,17 @@
 
 Measured on December 29, 2026 with **one million tasks** of 2000 users, for 30 seconds. The 50 users with the most tasks use the application.
 
-| Measure | Result | Goal |
-| --- | --- | --- |
-| Requests per second | 421 | — |
-| Reads, p95 / p99 | 3.7 ms / 14.0 ms | < 100 ms / < 250 ms |
-| Writes, p95 / p99 | 5.7 ms / 18.5 ms | < 150 ms / < 300 ms |
-| Sessions, p95 | 31.3 ms | < 500 ms |
-| Report from start to end, p95 | 620 ms | < 3000 ms |
-| Successful checks | 13,432 of 13,432 | > 99% |
-| Events created / lost / failed | 1954 / 0 / 0 | 0 lost |
+| Measure                        | Result           | Goal                |
+| ------------------------------ | ---------------- | ------------------- |
+| Requests per second            | 421              | —                   |
+| Reads, p95 / p99               | 3.7 ms / 14.0 ms | < 100 ms / < 250 ms |
+| Writes, p95 / p99              | 5.7 ms / 18.5 ms | < 150 ms / < 300 ms |
+| Sessions, p95                  | 31.3 ms          | < 500 ms            |
+| Report from start to end, p95  | 620 ms           | < 3000 ms           |
+| Successful checks              | 13,432 of 13,432 | > 99%               |
+| Events created / lost / failed | 1954 / 0 / 0     | 0 lost              |
 
-*p95 = 95% of the requests took that long or less.*
+_p95 = 95% of the requests took that long or less._
 
 **How to read it.** 421 per second is the load that was sent, not the maximum it can take; the breaking point was not looked for. Everything ran on a single machine (Apple M1 Max; Docker with 10 CPUs and 8 GB), including the load generator, without Nginx or a real network. Times on a server will be different.
 
@@ -35,14 +35,14 @@ It uses its own database, ports and passwords, and deletes them at the end: it d
 
 ## Main queries
 
-| Query | Mean |
-| --- | --- |
-| Computing the report (worker) | 0.77 ms |
+| Query                          | Mean    |
+| ------------------------------ | ------- |
+| Computing the report (worker)  | 0.77 ms |
 | Column of the board, 100 tasks | 0.21 ms |
-| Creating a task | 0.13 ms |
-| Deep page of the list | 0.11 ms |
-| First page of the list | 0.09 ms |
-| Editing a task | 0.09 ms |
+| Creating a task                | 0.13 ms |
+| Deep page of the list          | 0.11 ms |
+| First page of the list         | 0.09 ms |
+| Editing a task                 | 0.09 ms |
 
 A deep page costs almost the same as the first one, and no task query read the whole table.
 

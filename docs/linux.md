@@ -21,11 +21,11 @@ El [script](../infra/linux/install.sh) se puede repetir para actualizar: conserv
 
 ## Usuarios y permisos
 
-| Ruta | Dueño | Permisos | Motivo |
-| --- | --- | --- | --- |
-| `/opt/taskflow` | `root:taskflow` | `750` | El servicio lee el código, pero no puede cambiarlo |
-| `/opt/taskflow/.env` | `taskflow:taskflow` | `600` | Solo el servicio lee las contraseñas |
-| `/var/backups/taskflow` | `taskflow:taskflow` | `700` | Las copias contienen todos los datos |
+| Ruta                    | Dueño               | Permisos | Motivo                                             |
+| ----------------------- | ------------------- | -------- | -------------------------------------------------- |
+| `/opt/taskflow`         | `root:taskflow`     | `750`    | El servicio lee el código, pero no puede cambiarlo |
+| `/opt/taskflow/.env`    | `taskflow:taskflow` | `600`    | Solo el servicio lee las contraseñas               |
+| `/var/backups/taskflow` | `taskflow:taskflow` | `700`    | Las copias contienen todos los datos               |
 
 El usuario `taskflow` pertenece al grupo `docker`, que equivale a ser administrador. Por eso nadie puede iniciar sesión con él, y systemd limita lo que el servicio puede escribir.
 

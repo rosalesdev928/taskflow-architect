@@ -108,26 +108,26 @@ erDiagram
 
 ## Índices
 
-| Índice | Consulta que atiende |
-| --- | --- |
-| `tasks_user_position_idx` | Todas las tareas de un usuario, en orden |
-| `tasks_user_status_position_idx` | Una columna del tablero |
-| `tasks_project_position_idx` | Una columna dentro de un proyecto. Parcial: solo tareas con proyecto |
-| `task_activity_task_idx` | Historial de una tarea |
-| `outbox_pending_idx` | Eventos por publicar. Parcial, así que sigue pequeño |
-| `outbox_published_idx` | Limpieza de eventos ya publicados |
-| `task_facts_user_idx` | Reporte: incluye las fechas para calcular sin leer la tabla |
-| `users_email_key` | Inicio de sesión, con `lower(email)` |
+| Índice                           | Consulta que atiende                                                 |
+| -------------------------------- | -------------------------------------------------------------------- |
+| `tasks_user_position_idx`        | Todas las tareas de un usuario, en orden                             |
+| `tasks_user_status_position_idx` | Una columna del tablero                                              |
+| `tasks_project_position_idx`     | Una columna dentro de un proyecto. Parcial: solo tareas con proyecto |
+| `task_activity_task_idx`         | Historial de una tarea                                               |
+| `outbox_pending_idx`             | Eventos por publicar. Parcial, así que sigue pequeño                 |
+| `outbox_published_idx`           | Limpieza de eventos ya publicados                                    |
+| `task_facts_user_idx`            | Reporte: incluye las fechas para calcular sin leer la tabla          |
+| `users_email_key`                | Inicio de sesión, con `lower(email)`                                 |
 
 La prueba de carga falla si alguna tabla de la API, salvo el outbox, se lee completa. Los resultados están en [Rendimiento](performance.md).
 
 ## Usuarios y permisos
 
-| Usuario | Puede | No puede |
-| --- | --- | --- |
-| `taskflow_migrator` | Crear y cambiar tablas | — |
-| `taskflow_api` | Leer y escribir en `app`; leer `analytics.reports` | Crear tablas, leer el resto de `analytics` |
-| `taskflow_worker` | Leer y escribir en `analytics` | Leer nada de `app` |
+| Usuario             | Puede                                              | No puede                                   |
+| ------------------- | -------------------------------------------------- | ------------------------------------------ |
+| `taskflow_migrator` | Crear y cambiar tablas                             | —                                          |
+| `taskflow_api`      | Leer y escribir en `app`; leer `analytics.reports` | Crear tablas, leer el resto de `analytics` |
+| `taskflow_worker`   | Leer y escribir en `analytics`                     | Leer nada de `app`                         |
 
 [`init-roles.sh`](../infra/postgres/init-roles.sh) los crea y [`check-infra.sh`](../infra/scripts/check-infra.sh) comprueba estos permisos con el sistema en marcha.
 
@@ -135,18 +135,18 @@ La prueba de carga falla si alguna tabla de la API, salvo el outbox, se lee comp
 
 Están en [`migrations.ts`](../apps/api/src/shared/infrastructure/migrations.ts) y se aplican solas antes de que arranque la API.
 
-| Migración | Cambio |
-| --- | --- |
-| `001_users_sessions_tasks` | Usuarios, sesiones y tareas |
+| Migración                     | Cambio                                           |
+| ----------------------------- | ------------------------------------------------ |
+| `001_users_sessions_tasks`    | Usuarios, sesiones y tareas                      |
 | `002_idempotency_fingerprint` | Detecta una clave reutilizada con otro contenido |
-| `003_outbox_and_reports` | Outbox, solicitudes y resultados de reportes |
-| `004_task_facts` | Datos para las métricas |
-| `005_outbox_traceparent` | Une las trazas a través de la cola |
-| `006_reports_user_index` | Índice para limpiar reportes antiguos |
-| `007_task_planning` | Prioridad, fecha límite y etiquetas |
-| `008_projects` | Proyectos y pasos |
-| `009_task_order` | Orden manual |
-| `010_task_activity` | Historial |
+| `003_outbox_and_reports`      | Outbox, solicitudes y resultados de reportes     |
+| `004_task_facts`              | Datos para las métricas                          |
+| `005_outbox_traceparent`      | Une las trazas a través de la cola               |
+| `006_reports_user_index`      | Índice para limpiar reportes antiguos            |
+| `007_task_planning`           | Prioridad, fecha límite y etiquetas              |
+| `008_projects`                | Proyectos y pasos                                |
+| `009_task_order`              | Orden manual                                     |
+| `010_task_activity`           | Historial                                        |
 
 No hay migraciones de vuelta atrás: un error se corrige con una migración nueva.
 

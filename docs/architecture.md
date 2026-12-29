@@ -4,16 +4,16 @@
 
 ## Servicios
 
-| Servicio | Tecnología | Responsabilidad |
-| --- | --- | --- |
-| `web` | Nginx y React | Sirve el frontend y reenvía `/api`. Es la única entrada. |
-| `api` | TypeScript, NestJS 12 sobre Fastify | Usuarios, sesiones, tareas, proyectos y solicitudes de reporte. |
-| `relay` | TypeScript, misma imagen que la API | Lleva los eventos de la base de datos a RabbitMQ. |
-| `worker` | Python 3.14 | Mantiene las métricas y calcula los reportes. |
-| `migrate` | Misma imagen que la API | Actualiza las tablas y termina, antes de que arranque lo demás. |
-| `postgres` | PostgreSQL 18 | Esquema `app` para la API y `analytics` para el worker. |
-| `rabbitmq` | RabbitMQ 4 | Cola de eventos, reintentos y mensajes fallidos. |
-| `redis` | Redis 8 | Contadores de los límites de uso. No guarda datos del negocio. |
+| Servicio   | Tecnología                          | Responsabilidad                                                 |
+| ---------- | ----------------------------------- | --------------------------------------------------------------- |
+| `web`      | Nginx y React                       | Sirve el frontend y reenvía `/api`. Es la única entrada.        |
+| `api`      | TypeScript, NestJS 12 sobre Fastify | Usuarios, sesiones, tareas, proyectos y solicitudes de reporte. |
+| `relay`    | TypeScript, misma imagen que la API | Lleva los eventos de la base de datos a RabbitMQ.               |
+| `worker`   | Python 3.14                         | Mantiene las métricas y calcula los reportes.                   |
+| `migrate`  | Misma imagen que la API             | Actualiza las tablas y termina, antes de que arranque lo demás. |
+| `postgres` | PostgreSQL 18                       | Esquema `app` para la API y `analytics` para el worker.         |
+| `rabbitmq` | RabbitMQ 4                          | Cola de eventos, reintentos y mensajes fallidos.                |
+| `redis`    | Redis 8                             | Contadores de los límites de uso. No guarda datos del negocio.  |
 
 El contenedor `web` está en una red donde solo alcanza a la API, no a las bases de datos ni a la cola.
 
@@ -49,26 +49,26 @@ Los archivos `*.module.ts` son el único lugar donde se unen las piezas. Una reg
 
 ## SOLID
 
-| Principio | Dónde se ve |
-| --- | --- |
-| Responsabilidad única | Una clase por caso de uso: `CreateTask`, `PlaceTask`, `DeleteTask`. |
-| Abierto/cerrado | Un evento nuevo en el worker se agrega a `HANDLERS`; el consumidor no cambia. |
-| Sustitución de Liskov | El repositorio real y el de las pruebas cumplen el mismo contrato. |
+| Principio                 | Dónde se ve                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| Responsabilidad única     | Una clase por caso de uso: `CreateTask`, `PlaceTask`, `DeleteTask`.                           |
+| Abierto/cerrado           | Un evento nuevo en el worker se agrega a `HANDLERS`; el consumidor no cambia.                 |
+| Sustitución de Liskov     | El repositorio real y el de las pruebas cumplen el mismo contrato.                            |
 | Segregación de interfaces | `Login` recibe solo usuarios, contraseñas, sesiones y tokens. No existe una interfaz general. |
-| Inversión de dependencias | Los casos de uso dependen de interfaces suyas; la infraestructura las implementa. |
+| Inversión de dependencias | Los casos de uso dependen de interfaces suyas; la infraestructura las implementa.             |
 
 ## Decisiones
 
-| Decisión | Motivo | Alternativa descartada |
-| --- | --- | --- |
-| Reporte asíncrono (`202`) | La API responde al instante, aunque el cálculo tarde o el worker esté caído. | Llamar al worker por REST: los dos tendrían que estar disponibles a la vez. |
-| RabbitMQ con colas quorum | Confirma cada mensaje y tiene reintentos y cola de fallidos sin código extra. | Kafka: pensado para volúmenes y relecturas que aquí no hacen falta. |
-| Relay como proceso aparte | Si la cola falla, la API no se entera. Cada uno se escala por separado. | Publicar desde la API después de guardar: puede perder eventos. |
-| Una base, dos esquemas | Cada servicio tiene su usuario y sus tablas, con una sola base que mantener. | Dos bases: más costo sin beneficio a esta escala. |
-| Eventos con el estado completo y su versión | Los duplicados y el desorden no hacen daño: gana la versión más alta. | Eventos con solo el cambio: exigirían orden estricto. |
-| Versión en cada tarea | Dos personas no se pisan los cambios sin enterarse. | Bloquear la tarea mientras alguien la edita. |
-| Kysely | SQL visible, con tipos comprobados al compilar. | Un ORM completo: esconde las consultas que aquí importa controlar. |
-| NestJS sobre Fastify | Inyección de dependencias y OpenAPI ya resueltos. | Fastify solo: habría que construir esa estructura. |
+| Decisión                                    | Motivo                                                                        | Alternativa descartada                                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Reporte asíncrono (`202`)                   | La API responde al instante, aunque el cálculo tarde o el worker esté caído.  | Llamar al worker por REST: los dos tendrían que estar disponibles a la vez. |
+| RabbitMQ con colas quorum                   | Confirma cada mensaje y tiene reintentos y cola de fallidos sin código extra. | Kafka: pensado para volúmenes y relecturas que aquí no hacen falta.         |
+| Relay como proceso aparte                   | Si la cola falla, la API no se entera. Cada uno se escala por separado.       | Publicar desde la API después de guardar: puede perder eventos.             |
+| Una base, dos esquemas                      | Cada servicio tiene su usuario y sus tablas, con una sola base que mantener.  | Dos bases: más costo sin beneficio a esta escala.                           |
+| Eventos con el estado completo y su versión | Los duplicados y el desorden no hacen daño: gana la versión más alta.         | Eventos con solo el cambio: exigirían orden estricto.                       |
+| Versión en cada tarea                       | Dos personas no se pisan los cambios sin enterarse.                           | Bloquear la tarea mientras alguien la edita.                                |
+| Kysely                                      | SQL visible, con tipos comprobados al compilar.                               | Un ORM completo: esconde las consultas que aquí importa controlar.          |
+| NestJS sobre Fastify                        | Inyección de dependencias y OpenAPI ya resueltos.                             | Fastify solo: habría que construir esa estructura.                          |
 
 ## Límites conocidos
 

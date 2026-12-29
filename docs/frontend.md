@@ -6,12 +6,12 @@ React 19 con Vite, servido por Nginx como archivos estáticos.
 
 ## Pantallas
 
-| Pantalla | Qué permite |
-| --- | --- |
-| Inicio de sesión | Entrar o crear una cuenta |
-| Tablero | Ver las tareas por estado, arrastrarlas y agregarlas rápido |
-| Lista | Las mismas tareas en filas, filtradas por estado |
-| Resumen | Totales, vencidas, completadas en 14 días y el reporte del worker |
+| Pantalla         | Qué permite                                                       |
+| ---------------- | ----------------------------------------------------------------- |
+| Inicio de sesión | Entrar o crear una cuenta                                         |
+| Tablero          | Ver las tareas por estado, arrastrarlas y agregarlas rápido       |
+| Lista            | Las mismas tareas en filas, filtradas por estado                  |
+| Resumen          | Totales, vencidas, completadas en 14 días y el reporte del worker |
 
 ![Inicio de sesión](images/login.png)
 
@@ -23,14 +23,14 @@ La búsqueda (`Ctrl K` o `⌘ K`), la prioridad y el proyecto filtran el tablero
 
 ## Organización
 
-| Carpeta o archivo | Contenido |
-| --- | --- |
-| `http.ts` | Una solicitud: tiempo máximo de 15 segundos y errores uniformes |
-| `session.ts` | Entrar, salir y renovar el token |
-| `api.ts` | Una función por endpoint, con sus tipos |
-| `auth`, `tasks`, `projects`, `overview`, `reports` | Una carpeta por funcionalidad |
-| `i18n` | Textos en español e inglés |
-| `styles` | CSS propio, sin framework |
+| Carpeta o archivo                                  | Contenido                                                       |
+| -------------------------------------------------- | --------------------------------------------------------------- |
+| `http.ts`                                          | Una solicitud: tiempo máximo de 15 segundos y errores uniformes |
+| `session.ts`                                       | Entrar, salir y renovar el token                                |
+| `api.ts`                                           | Una función por endpoint, con sus tipos                         |
+| `auth`, `tasks`, `projects`, `overview`, `reports` | Una carpeta por funcionalidad                                   |
+| `i18n`                                             | Textos en español e inglés                                      |
+| `styles`                                           | CSS propio, sin framework                                       |
 
 ## Datos
 

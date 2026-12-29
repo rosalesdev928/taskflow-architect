@@ -6,27 +6,27 @@ La base es `/api/v1`. La referencia completa, con todos los campos y un botón p
 
 ## Endpoints
 
-| Método y ruta | Qué hace | Éxito |
-| --- | --- | --- |
-| `POST /auth/register` | Crea una cuenta | `201` |
-| `POST /auth/login` | Entrega el token de acceso y la cookie | `200` |
-| `POST /auth/refresh` | Renueva el token con la cookie | `200` |
-| `POST /auth/logout` | Cierra la sesión | `204` |
-| `GET /users/me` | Usuario actual | `200` |
-| `POST /tasks` | Crea una tarea | `201`, o `200` si se repite la clave |
-| `GET /tasks` | Lista, con filtros y páginas | `200` |
-| `GET /tasks/summary` | Totales, vencidas y completadas por día (14 días) | `200` |
-| `GET /tasks/:id` | Una tarea | `200` |
-| `PATCH /tasks/:id` | Edita el contenido | `200` |
-| `PATCH /tasks/:id/status` | Cambia el estado | `200` |
-| `PATCH /tasks/:id/place` | Mueve la tarea de columna o de lugar | `200` |
-| `GET /tasks/:id/activity` | Últimos 50 cambios | `200` |
-| `DELETE /tasks/:id` | Elimina | `204` |
-| `POST /projects`, `GET /projects` | Crea y lista proyectos (máximo 50) | `201`, `200` |
-| `GET`, `PATCH`, `DELETE /projects/:id` | Lee, edita y elimina; las tareas se conservan | `200`, `200`, `204` |
-| `POST /reports` | Pide un reporte | `202` |
-| `GET /reports/:id` | Estado y resultado del reporte | `200` |
-| `GET /health/live`, `GET /health/ready` | El proceso vive; la base responde | `200` |
+| Método y ruta                           | Qué hace                                          | Éxito                                |
+| --------------------------------------- | ------------------------------------------------- | ------------------------------------ |
+| `POST /auth/register`                   | Crea una cuenta                                   | `201`                                |
+| `POST /auth/login`                      | Entrega el token de acceso y la cookie            | `200`                                |
+| `POST /auth/refresh`                    | Renueva el token con la cookie                    | `200`                                |
+| `POST /auth/logout`                     | Cierra la sesión                                  | `204`                                |
+| `GET /users/me`                         | Usuario actual                                    | `200`                                |
+| `POST /tasks`                           | Crea una tarea                                    | `201`, o `200` si se repite la clave |
+| `GET /tasks`                            | Lista, con filtros y páginas                      | `200`                                |
+| `GET /tasks/summary`                    | Totales, vencidas y completadas por día (14 días) | `200`                                |
+| `GET /tasks/:id`                        | Una tarea                                         | `200`                                |
+| `PATCH /tasks/:id`                      | Edita el contenido                                | `200`                                |
+| `PATCH /tasks/:id/status`               | Cambia el estado                                  | `200`                                |
+| `PATCH /tasks/:id/place`                | Mueve la tarea de columna o de lugar              | `200`                                |
+| `GET /tasks/:id/activity`               | Últimos 50 cambios                                | `200`                                |
+| `DELETE /tasks/:id`                     | Elimina                                           | `204`                                |
+| `POST /projects`, `GET /projects`       | Crea y lista proyectos (máximo 50)                | `201`, `200`                         |
+| `GET`, `PATCH`, `DELETE /projects/:id`  | Lee, edita y elimina; las tareas se conservan     | `200`, `200`, `204`                  |
+| `POST /reports`                         | Pide un reporte                                   | `202`                                |
+| `GET /reports/:id`                      | Estado y resultado del reporte                    | `200`                                |
+| `GET /health/live`, `GET /health/ready` | El proceso vive; la base responde                 | `200`                                |
 
 Salvo `auth` y `health`, todo exige `Authorization: Bearer <token>`.
 
@@ -61,15 +61,15 @@ El correo no distingue mayúsculas. La contraseña tiene entre 10 y 128 caracter
 
 ## Crear y editar
 
-| Campo | Regla |
-| --- | --- |
-| `title` | Obligatorio, de 1 a 200 caracteres |
-| `description` | Hasta 2000 caracteres |
-| `priority` | `low`, `medium` (inicial) o `high` |
-| `dueDate` | Un día, como `2026-01-31`, o `null` |
-| `labels` | Hasta 5, de 30 caracteres cada una |
-| `checklist` | Hasta 30 pasos: `{"text": "...", "done": false}` |
-| `projectId` | Un proyecto propio, o `null` |
+| Campo         | Regla                                            |
+| ------------- | ------------------------------------------------ |
+| `title`       | Obligatorio, de 1 a 200 caracteres               |
+| `description` | Hasta 2000 caracteres                            |
+| `priority`    | `low`, `medium` (inicial) o `high`               |
+| `dueDate`     | Un día, como `2026-01-31`, o `null`              |
+| `labels`      | Hasta 5, de 30 caracteres cada una               |
+| `checklist`   | Hasta 30 pasos: `{"text": "...", "done": false}` |
+| `projectId`   | Un proyecto propio, o `null`                     |
 
 Un campo desconocido se rechaza con `400`. Una tarea puede pasar de cualquier estado a otro distinto.
 
@@ -104,24 +104,24 @@ Todos tienen el mismo formato (RFC 9457, `application/problem+json`):
 
 `requestId` permite encontrar la solicitud en los logs de cada servicio.
 
-| Código | Significado |
-| --- | --- |
-| `400` | Datos no válidos |
-| `401` | Falta el token, venció o la contraseña es incorrecta |
-| `403` | La solicitud viene de un sitio no permitido |
-| `404` | No existe o es de otro usuario |
-| `409` | La solicitud choca con el estado actual: versión desactualizada, la tarea ya tiene ese estado, la tarea de encima ya no está, correo registrado, límite de proyectos o sesión recién renovada |
-| `413` | El contenido supera 64 KB |
-| `422` | Clave de idempotencia usada con otro contenido |
-| `429` | Demasiadas solicitudes; `Retry-After` dice cuántos segundos esperar |
-| `500` | Error inesperado; también si la base de datos no responde |
-| `502`, `503`, `504` | Nginx no logra comunicarse con la API. `/health/ready` también responde `503` sin base de datos |
+| Código              | Significado                                                                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`               | Datos no válidos                                                                                                                                                                              |
+| `401`               | Falta el token, venció o la contraseña es incorrecta                                                                                                                                          |
+| `403`               | La solicitud viene de un sitio no permitido                                                                                                                                                   |
+| `404`               | No existe o es de otro usuario                                                                                                                                                                |
+| `409`               | La solicitud choca con el estado actual: versión desactualizada, la tarea ya tiene ese estado, la tarea de encima ya no está, correo registrado, límite de proyectos o sesión recién renovada |
+| `413`               | El contenido supera 64 KB                                                                                                                                                                     |
+| `422`               | Clave de idempotencia usada con otro contenido                                                                                                                                                |
+| `429`               | Demasiadas solicitudes; `Retry-After` dice cuántos segundos esperar                                                                                                                           |
+| `500`               | Error inesperado; también si la base de datos no responde                                                                                                                                     |
+| `502`, `503`, `504` | Nginx no logra comunicarse con la API. `/health/ready` también responde `503` sin base de datos                                                                                               |
 
 ## Límites de uso
 
-| Qué | Límite |
-| --- | --- |
-| Registro e inicio de sesión | 10 por minuto por dirección |
+| Qué                                  | Límite                                        |
+| ------------------------------------ | --------------------------------------------- |
+| Registro e inicio de sesión          | 10 por minuto por dirección                   |
 | Inicio de sesión en una misma cuenta | 20 cada 15 minutos, desde cualquier dirección |
-| Reportes | 10 por minuto por usuario |
-| Todo lo demás | 300 por minuto por usuario |
+| Reportes                             | 10 por minuto por usuario                     |
+| Todo lo demás                        | 300 por minuto por usuario                    |

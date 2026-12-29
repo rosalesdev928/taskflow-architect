@@ -6,7 +6,7 @@ A task manager built with three services: a **TypeScript API** (NestJS), a **Pyt
 
 ![TaskFlow board](docs/images/board.png)
 
-*The interface is available in Spanish and English.*
+_The interface is available in Spanish and English._
 
 ## Run it
 
@@ -40,34 +40,34 @@ Saving a task and telling the worker about it happen in a single transaction. If
 
 ## Decisions and patterns
 
-| Pattern | What it is for |
-| --- | --- |
-| Ports and adapters | The business rules know nothing about NestJS, SQL or RabbitMQ. |
-| Repository | Use cases are tested without a database. |
-| Unit of Work | The task, its history and its event are saved together, or nothing is. |
-| Transactional Outbox | No event is lost between the database and the queue. |
-| Strategy | The worker picks the handler by event type, without chains of `if`. |
+| Pattern              | What it is for                                                         |
+| -------------------- | ---------------------------------------------------------------------- |
+| Ports and adapters   | The business rules know nothing about NestJS, SQL or RabbitMQ.         |
+| Repository           | Use cases are tested without a database.                               |
+| Unit of Work         | The task, its history and its event are saved together, or nothing is. |
+| Transactional Outbox | No event is lost between the database and the queue.                   |
+| Strategy             | The worker picks the handler by event type, without chains of `if`.    |
 
 The reasons, the rejected alternatives and how SOLID applies are in [Architecture](docs/architecture.en.md).
 
 ## Documents
 
-| Document | Contents |
-| --- | --- |
-| [Running the project](docs/running.en.md) | Requirements, ports, settings, local development and common problems |
-| [Architecture](docs/architecture.en.md) | Services, layers, patterns, SOLID and decisions |
-| [How it works](docs/how-it-works.en.md) | Complete flows: session, tasks, report and what happens when something fails |
-| [Database](docs/database.en.md) | Tables, relations, indexes, permissions and migrations |
-| [API](docs/api.en.md) | Endpoints, errors, pagination, versions and examples |
-| [Worker](docs/worker.en.md) | Events, metrics, retries and failed messages |
-| [Frontend](docs/frontend.en.md) | Screens, session, data, languages and accessibility |
-| [Security](docs/security.en.md) | Controls, permissions and accepted risks |
-| [Testing](docs/testing.en.md) | What each suite checks, how to run it and CI |
-| [Performance](docs/performance.en.md) | Results measured with one million tasks |
-| [Observability](docs/observability.en.md) | Logs, metrics, traces and alerts |
-| [Linux](docs/linux.en.md) | Server installation, users, permissions, Nginx and backups |
-| [AWS](docs/aws.en.md) | Diagram and Terraform; not deployed |
-| [Phases](docs/phases.en.md) | How it was built, step by step |
+| Document                                  | Contents                                                                     |
+| ----------------------------------------- | ---------------------------------------------------------------------------- |
+| [Running the project](docs/running.en.md) | Requirements, ports, settings, local development and common problems         |
+| [Architecture](docs/architecture.en.md)   | Services, layers, patterns, SOLID and decisions                              |
+| [How it works](docs/how-it-works.en.md)   | Complete flows: session, tasks, report and what happens when something fails |
+| [Database](docs/database.en.md)           | Tables, relations, indexes, permissions and migrations                       |
+| [API](docs/api.en.md)                     | Endpoints, errors, pagination, versions and examples                         |
+| [Worker](docs/worker.en.md)               | Events, metrics, retries and failed messages                                 |
+| [Frontend](docs/frontend.en.md)           | Screens, session, data, languages and accessibility                          |
+| [Security](docs/security.en.md)           | Controls, permissions and accepted risks                                     |
+| [Testing](docs/testing.en.md)             | What each suite checks, how to run it and CI                                 |
+| [Performance](docs/performance.en.md)     | Results measured with one million tasks                                      |
+| [Observability](docs/observability.en.md) | Logs, metrics, traces and alerts                                             |
+| [Linux](docs/linux.en.md)                 | Server installation, users, permissions, Nginx and backups                   |
+| [AWS](docs/aws.en.md)                     | Diagram and Terraform; not deployed                                          |
+| [Phases](docs/phases.en.md)               | How it was built, step by step                                               |
 
 ## Structure
 

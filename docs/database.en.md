@@ -108,26 +108,26 @@ erDiagram
 
 ## Indexes
 
-| Index | Query it serves |
-| --- | --- |
-| `tasks_user_position_idx` | All the tasks of a user, in order |
-| `tasks_user_status_position_idx` | One column of the board |
-| `tasks_project_position_idx` | One column within a project. Partial: only tasks with a project |
-| `task_activity_task_idx` | History of a task |
-| `outbox_pending_idx` | Events to publish. Partial, so it stays small |
-| `outbox_published_idx` | Cleanup of published events |
-| `task_facts_user_idx` | Report: includes the dates, to compute without reading the table |
-| `users_email_key` | Sign-in, with `lower(email)` |
+| Index                            | Query it serves                                                  |
+| -------------------------------- | ---------------------------------------------------------------- |
+| `tasks_user_position_idx`        | All the tasks of a user, in order                                |
+| `tasks_user_status_position_idx` | One column of the board                                          |
+| `tasks_project_position_idx`     | One column within a project. Partial: only tasks with a project  |
+| `task_activity_task_idx`         | History of a task                                                |
+| `outbox_pending_idx`             | Events to publish. Partial, so it stays small                    |
+| `outbox_published_idx`           | Cleanup of published events                                      |
+| `task_facts_user_idx`            | Report: includes the dates, to compute without reading the table |
+| `users_email_key`                | Sign-in, with `lower(email)`                                     |
 
 The load test fails if any table of the API, except the outbox, is read whole. The results are in [Performance](performance.en.md).
 
 ## Users and permissions
 
-| User | Can | Cannot |
-| --- | --- | --- |
-| `taskflow_migrator` | Create and change tables | — |
-| `taskflow_api` | Read and write in `app`; read `analytics.reports` | Create tables, read the rest of `analytics` |
-| `taskflow_worker` | Read and write in `analytics` | Read anything in `app` |
+| User                | Can                                               | Cannot                                      |
+| ------------------- | ------------------------------------------------- | ------------------------------------------- |
+| `taskflow_migrator` | Create and change tables                          | —                                           |
+| `taskflow_api`      | Read and write in `app`; read `analytics.reports` | Create tables, read the rest of `analytics` |
+| `taskflow_worker`   | Read and write in `analytics`                     | Read anything in `app`                      |
 
 [`init-roles.sh`](../infra/postgres/init-roles.sh) creates them and [`check-infra.sh`](../infra/scripts/check-infra.sh) checks these permissions on the running system.
 
@@ -135,18 +135,18 @@ The load test fails if any table of the API, except the outbox, is read whole. T
 
 They are in [`migrations.ts`](../apps/api/src/shared/infrastructure/migrations.ts) and run by themselves before the API starts.
 
-| Migration | Change |
-| --- | --- |
-| `001_users_sessions_tasks` | Users, sessions and tasks |
+| Migration                     | Change                                  |
+| ----------------------------- | --------------------------------------- |
+| `001_users_sessions_tasks`    | Users, sessions and tasks               |
 | `002_idempotency_fingerprint` | Detects a key reused with other content |
-| `003_outbox_and_reports` | Outbox, report requests and results |
-| `004_task_facts` | Data for the metrics |
-| `005_outbox_traceparent` | Joins the traces across the queue |
-| `006_reports_user_index` | Index to clean up old reports |
-| `007_task_planning` | Priority, due date and labels |
-| `008_projects` | Projects and steps |
-| `009_task_order` | Manual order |
-| `010_task_activity` | History |
+| `003_outbox_and_reports`      | Outbox, report requests and results     |
+| `004_task_facts`              | Data for the metrics                    |
+| `005_outbox_traceparent`      | Joins the traces across the queue       |
+| `006_reports_user_index`      | Index to clean up old reports           |
+| `007_task_planning`           | Priority, due date and labels           |
+| `008_projects`                | Projects and steps                      |
+| `009_task_order`              | Manual order                            |
+| `010_task_activity`           | History                                 |
 
 There are no down migrations: a mistake is fixed with a new migration.
 

@@ -21,11 +21,11 @@ The [script](../infra/linux/install.sh) can be repeated to update: it keeps `.en
 
 ## Users and permissions
 
-| Path | Owner | Permissions | Reason |
-| --- | --- | --- | --- |
-| `/opt/taskflow` | `root:taskflow` | `750` | The service reads the code, but cannot change it |
-| `/opt/taskflow/.env` | `taskflow:taskflow` | `600` | Only the service reads the passwords |
-| `/var/backups/taskflow` | `taskflow:taskflow` | `700` | The backups hold all the data |
+| Path                    | Owner               | Permissions | Reason                                           |
+| ----------------------- | ------------------- | ----------- | ------------------------------------------------ |
+| `/opt/taskflow`         | `root:taskflow`     | `750`       | The service reads the code, but cannot change it |
+| `/opt/taskflow/.env`    | `taskflow:taskflow` | `600`       | Only the service reads the passwords             |
+| `/var/backups/taskflow` | `taskflow:taskflow` | `700`       | The backups hold all the data                    |
 
 The `taskflow` user belongs to the `docker` group, which is equivalent to being an administrator. That is why nobody can log in as it, and systemd limits what the service can write.
 

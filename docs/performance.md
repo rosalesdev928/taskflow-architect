@@ -6,17 +6,17 @@
 
 Medido el 29 de diciembre de 2026 con **un millón de tareas** de 2000 usuarios, durante 30 segundos. Usan la aplicación los 50 usuarios con más tareas.
 
-| Medida | Resultado | Meta |
-| --- | --- | --- |
-| Solicitudes por segundo | 421 | — |
-| Lecturas, p95 / p99 | 3.7 ms / 14.0 ms | < 100 ms / < 250 ms |
-| Escrituras, p95 / p99 | 5.7 ms / 18.5 ms | < 150 ms / < 300 ms |
-| Sesiones, p95 | 31.3 ms | < 500 ms |
-| Reporte de principio a fin, p95 | 620 ms | < 3000 ms |
-| Comprobaciones correctas | 13 432 de 13 432 | > 99 % |
-| Eventos creados / perdidos / fallidos | 1954 / 0 / 0 | 0 perdidos |
+| Medida                                | Resultado        | Meta                |
+| ------------------------------------- | ---------------- | ------------------- |
+| Solicitudes por segundo               | 421              | —                   |
+| Lecturas, p95 / p99                   | 3.7 ms / 14.0 ms | < 100 ms / < 250 ms |
+| Escrituras, p95 / p99                 | 5.7 ms / 18.5 ms | < 150 ms / < 300 ms |
+| Sesiones, p95                         | 31.3 ms          | < 500 ms            |
+| Reporte de principio a fin, p95       | 620 ms           | < 3000 ms           |
+| Comprobaciones correctas              | 13 432 de 13 432 | > 99 %              |
+| Eventos creados / perdidos / fallidos | 1954 / 0 / 0     | 0 perdidos          |
 
-*p95 = el 95 % de las solicitudes tardó eso o menos.*
+_p95 = el 95 % de las solicitudes tardó eso o menos._
 
 **Cómo leerlo.** 421 por segundo es la carga enviada, no el máximo que soporta; no se buscó el punto de quiebre. Todo corrió en una sola máquina (Apple M1 Max; Docker con 10 CPU y 8 GB), incluido el generador de carga, sin Nginx ni red real. En un servidor los tiempos serán otros.
 
@@ -35,14 +35,14 @@ Usa su propia base, puertos y contraseñas, y los borra al terminar: no toca tus
 
 ## Consultas principales
 
-| Consulta | Media |
-| --- | --- |
-| Cálculo del reporte (worker) | 0.77 ms |
+| Consulta                        | Media   |
+| ------------------------------- | ------- |
+| Cálculo del reporte (worker)    | 0.77 ms |
 | Columna del tablero, 100 tareas | 0.21 ms |
-| Crear una tarea | 0.13 ms |
-| Página profunda de la lista | 0.11 ms |
-| Primera página de la lista | 0.09 ms |
-| Editar una tarea | 0.09 ms |
+| Crear una tarea                 | 0.13 ms |
+| Página profunda de la lista     | 0.11 ms |
+| Primera página de la lista      | 0.09 ms |
+| Editar una tarea                | 0.09 ms |
 
 Una página profunda cuesta casi lo mismo que la primera, y ninguna consulta de tareas leyó la tabla completa.
 
