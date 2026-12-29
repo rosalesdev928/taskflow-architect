@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { getReport, type Report, requestReport } from '../api';
 import { describeError, formatDateTime, formatDuration } from '../format';
+import { hasStatus } from '../http';
+import { useSession } from '../session';
 import { ErrorNotice } from '../ui';
 
 const POLL_MS = 2_000;
@@ -9,14 +11,18 @@ const POLL_LIMIT_MS = 60_000;
 
 export function ReportPanel() {
   const client = useQueryClient();
-  const [reportId, setReportId] = useState<string | null>(null);
-  const [pollUntil, setPollUntil] = useState(0);
+  const session = useSession();
+  // Keeps the last report on screen after a reload.
+  const storageKey = `taskflow.report.${session.status === 'signedIn' ? session.userId : ''}`;
+  const [reportId, setReportId] = useState(() => localStorage.getItem(storageKey));
+  const [pollUntil, setPollUntil] = useState(() => Date.now() + POLL_LIMIT_MS);
   const pollAgain = () => setPollUntil(Date.now() + POLL_LIMIT_MS);
 
   const generate = useMutation({
     mutationFn: requestReport,
     onSuccess: (report) => {
       client.setQueryData(['report', report.id], report);
+      localStorage.setItem(storageKey, report.id);
       setReportId(report.id);
       pollAgain();
     },
@@ -34,7 +40,8 @@ export function ReportPanel() {
   });
   const report = poll.data;
   // While it asks again, the previous failure is no longer news.
-  const pollFailed = poll.isError && !poll.isFetching;
+  // A remembered report that expired is not a failure: there is just nothing to show.
+  const pollFailed = poll.isError && !poll.isFetching && !hasStatus(poll.error, 404);
   const stalled = report?.status === 'pending' && poll.dataUpdatedAt >= pollUntil;
   const waiting = generate.isPending || (report?.status === 'pending' && !stalled && !pollFailed);
 
@@ -89,8 +96,17 @@ export function ReportPanel() {
 function Metrics({ report: { metrics, generatedAt } }: { report: Report }) {
   if (!metrics || !generatedAt) return null;
   const { pending, completed, avgResolutionSeconds } = metrics;
+  const total = pending + completed;
   return (
     <>
+      {total > 0 && (
+        <div className="progress">
+          <label htmlFor="report-progress">
+            {Math.floor((completed / total) * 100)} % completado
+          </label>
+          <progress id="report-progress" value={completed} max={total} />
+        </div>
+      )}
       <dl className="metrics">
         <div>
           <dt>Sin completar</dt>

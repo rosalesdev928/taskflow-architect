@@ -120,6 +120,8 @@ function fakeLocks() {
 }
 
 beforeEach(() => {
+  // One request per page of tasks. The tests of the board choose the other view.
+  localStorage.setItem('taskflow.view', 'list');
   Object.defineProperty(navigator, 'locks', { value: fakeLocks(), configurable: true });
 });
 

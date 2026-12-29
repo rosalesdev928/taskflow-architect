@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { formatDuration } from '../src/format';
 import { fakeApi, json, networkFailure, openApp, problem, rememberUser, report } from './helpers';
@@ -46,6 +46,25 @@ test('polls until the report is completed and shows its metrics', async () => {
   const finished = polls();
   await advance(10_000);
   expect(polls()).toBe(finished);
+});
+
+test('shows the last report again after a reload', async () => {
+  api.on('GET /reports/report-1', () => json(done(45)));
+  localStorage.setItem('taskflow.report.ana', 'report-1');
+  await openApp();
+
+  await screen.findByText('70 % completado');
+  expect(api.to('POST /reports')).toHaveLength(0);
+});
+
+test('forgets a remembered report that no longer exists', async () => {
+  api.on('GET /reports/report-1', () => problem(404));
+  localStorage.setItem('taskflow.report.ana', 'report-1');
+  await openApp();
+  await waitFor(() => expect(polls()).toBe(1));
+
+  screen.getByRole('button', { name: 'Generar reporte' });
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 test('explains the average when no task has been completed', async () => {

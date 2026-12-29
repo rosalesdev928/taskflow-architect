@@ -6,7 +6,7 @@ import { ApiError, UNREACHABLE } from './http';
 import { ReportPanel } from './reports/ReportPanel';
 import { logout, restoreSession, useSession } from './session';
 import { TasksPanel } from './tasks/TasksPanel';
-import { ErrorNotice } from './ui';
+import { Brand, ErrorNotice } from './ui';
 
 export function App() {
   const session = useSession();
@@ -22,7 +22,7 @@ export function App() {
       )}
       {session.status === 'unavailable' && (
         <main className="centered">
-          <h1>TaskFlow</h1>
+          <Brand />
           <ErrorNotice onRetry={() => void restoreSession()}>
             {describeError(session.error)} Tu sesión sigue abierta.
           </ErrorNotice>
@@ -56,7 +56,7 @@ function Workspace() {
   return (
     <>
       <header className="topbar">
-        <h1>TaskFlow</h1>
+        <Brand />
         <button
           type="button"
           aria-disabled={signOut.isPending}
@@ -69,8 +69,8 @@ function Workspace() {
         {signOut.isError && (
           <ErrorNotice>No pudimos cerrar tu sesión. {describeError(signOut.error)}</ErrorNotice>
         )}
-        <ReportPanel />
         <TasksPanel />
+        <ReportPanel />
       </main>
     </>
   );

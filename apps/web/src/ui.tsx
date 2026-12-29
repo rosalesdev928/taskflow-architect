@@ -1,5 +1,17 @@
 import type { ComponentProps, ReactNode } from 'react';
 
+export function Brand() {
+  return (
+    <h1 className="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" />
+        <path d="M9 17l5 5 9-12" />
+      </svg>
+      TaskFlow
+    </h1>
+  );
+}
+
 interface ErrorNoticeProps {
   children: ReactNode;
   onRetry?: () => void;
@@ -24,13 +36,15 @@ type FieldProps = {
   label: string;
   hint?: string | undefined;
   error?: string | undefined;
+  /** A button placed next to the label. */
+  action?: ReactNode;
 } & (
   | ({ multiline: true } & ComponentProps<'textarea'>)
   | ({ multiline?: false } & ComponentProps<'input'>)
 );
 
 /** A labelled control whose hint and error are announced with it. */
-export function Field({ id, label, hint, error, ...control }: FieldProps) {
+export function Field({ id, label, hint, error, action, ...control }: FieldProps) {
   const shared = {
     id,
     'aria-invalid': error !== undefined,
@@ -46,7 +60,10 @@ export function Field({ id, label, hint, error, ...control }: FieldProps) {
   }
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <div className="field-heading">
+        <label htmlFor={id}>{label}</label>
+        {action}
+      </div>
       {input}
       {error ? (
         <p className="field-error" id={`${id}-error`}>

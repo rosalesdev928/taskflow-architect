@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { fakeApi, json, networkFailure, openApp, problem, rememberUser, task } from './helpers';
 
 const page = (...items: ReturnType<typeof task>[]) => json({ items, nextCursor: null });
@@ -235,4 +235,42 @@ test('explains that a task was already deleted elsewhere', async () => {
 
   await screen.findByText('«Preparar informe» ya no existe.');
   await screen.findByText('Aún no tienes tareas. Crea la primera.');
+});
+
+describe('board', () => {
+  let current = task();
+  beforeEach(() => {
+    localStorage.removeItem('taskflow.view');
+    current = task();
+    api.on('GET /tasks', ({ query }) =>
+      query.get('status') === current.status ? page(current) : page(),
+    );
+    api.on('PATCH /tasks/task-1/status', ({ body }) => {
+      current = { ...current, status: body.status, version: current.version + 1 };
+      return json(current);
+    });
+  });
+  const column = (name: string) => within(screen.getByRole('region', { name }));
+
+  test('moves a task to its new column and keeps the focus on it', async () => {
+    await openApp();
+    await column('Pendientes').findByText('Preparar informe');
+
+    await click('Empezar');
+
+    const moved = await column('En progreso').findByRole('heading', { name: 'Preparar informe' });
+    expect(column('Pendientes').queryByText('Preparar informe')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(moved));
+  });
+
+  test('remembers the chosen view', async () => {
+    await openApp();
+    await column('Pendientes').findByText('Preparar informe');
+
+    await click('Lista');
+
+    expect(screen.queryByRole('region', { name: 'Pendientes' })).toBeNull();
+    screen.getByRole('group', { name: 'Filtrar por estado' });
+    expect(localStorage.getItem('taskflow.view')).toBe('list');
+  });
 });

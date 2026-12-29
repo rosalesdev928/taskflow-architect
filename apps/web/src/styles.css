@@ -1,43 +1,46 @@
 :root {
   color-scheme: light dark;
-  --bg: #f4f6f6;
+  --bg: #f7f6f0;
   --surface: #ffffff;
-  --text: #18252a;
-  --muted: #51616a;
-  --line: #d5dddf;
-  --control: #74838a;
-  --accent: #0b5563;
-  --on-accent: #ffffff;
-  --soft: #e3edef;
-  --danger: #a3261c;
+  --column: #efede5;
+  --text: #1f1c1b;
+  --muted: #585858;
+  --line: #e0ddd3;
+  --control: #8a8580;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --link: #1d4ed8;
+  --soft: #e8eefc;
+  --danger: #b91c1c;
   --on-danger: #ffffff;
-  --danger-soft: #fbeceb;
-  --progress: #7a4a00;
-  --progress-soft: #fbf0dc;
-  --done: #1d6238;
-  --done-soft: #e4f3e9;
-  font-family: system-ui, sans-serif;
+  --danger-soft: #fdecec;
+  --progress: #854d0e;
+  --progress-soft: #fbf0d0;
+  --done: #166534;
+  --done-soft: #e0f3e7;
+  --title: "Space Grotesk Variable", system-ui, sans-serif;
+  font-family: "Inter Tight Variable", system-ui, sans-serif;
   line-height: 1.5;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #11181b;
-    --surface: #1a2327;
-    --text: #e6edef;
-    --muted: #a6b5bb;
-    --line: #324046;
-    --control: #7d8f97;
-    --accent: #86cbd9;
-    --on-accent: #0a1d22;
-    --soft: #24363c;
-    --danger: #ffa59a;
+    --bg: #050b14;
+    --surface: #101b2d;
+    --column: #0a1423;
+    --text: #f4f6fc;
+    --muted: #a3b1c6;
+    --line: #1e2b41;
+    --control: #64748b;
+    --link: #7db0ff;
+    --soft: #17294a;
+    --danger: #fca5a5;
     --on-danger: #35100c;
-    --danger-soft: #3a2220;
-    --progress: #f0c47c;
-    --progress-soft: #3a2f1b;
-    --done: #93d6ab;
-    --done-soft: #1d3626;
+    --danger-soft: #3a171c;
+    --progress: #fbbf24;
+    --progress-soft: #33270c;
+    --done: #4ade9f;
+    --done-soft: #0c2f24;
   }
 }
 
@@ -57,6 +60,7 @@ body {
 h1,
 h2,
 h3,
+h4,
 p,
 dl,
 dd,
@@ -66,21 +70,22 @@ blockquote {
   padding: 0;
 }
 
-h1 {
-  font-size: 1.25rem;
-}
-
+h1,
 h2 {
-  font-size: 1.125rem;
+  font-family: var(--title);
+  font-size: 1.25rem;
+  line-height: 1.25;
 }
 
-h3 {
+h3,
+h4 {
   font-size: 1rem;
+  line-height: 1.375;
   overflow-wrap: anywhere;
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--link);
   outline-offset: 2px;
 }
 
@@ -97,7 +102,7 @@ button {
   min-height: 2.75rem;
   padding: 0.375rem 0.875rem;
   border: 1px solid var(--control);
-  border-radius: 0.375rem;
+  border-radius: 0.5rem;
   background: var(--surface);
   font-weight: 500;
   cursor: pointer;
@@ -107,11 +112,11 @@ button:hover {
   background: var(--soft);
 }
 
-button.primary,
-button[aria-pressed="true"] {
+button.primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--on-accent);
+  color: #ffffff;
+  font-weight: 600;
 }
 
 button.danger {
@@ -120,7 +125,11 @@ button.danger {
   color: var(--on-danger);
 }
 
-button.primary:hover,
+button.primary:hover {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+}
+
 button.danger:hover {
   filter: brightness(1.12);
 }
@@ -128,14 +137,15 @@ button.danger:hover {
 button.quiet {
   padding-inline: 0.5rem;
   border-color: transparent;
-  color: var(--accent);
+  background: none;
+  color: var(--link);
 }
 
 button.link {
   padding: 0 0.25rem;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
 }
 
@@ -158,7 +168,7 @@ textarea {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--control);
-  border-radius: 0.375rem;
+  border-radius: 0.5rem;
   background: var(--surface);
 }
 
@@ -181,11 +191,53 @@ textarea {
   font-size: 0.875rem;
 }
 
-.actions,
-.filters {
+.field-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.field-heading .link {
+  min-height: 1.5rem;
+  font-size: 0.875rem;
+}
+
+.link[aria-pressed="true"] {
+  text-decoration-style: double;
+}
+
+.actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/* One choice among a few: a view or a filter. */
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.75rem;
+  background: var(--column);
+}
+
+.segmented button {
+  min-height: 2.25rem;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.segmented button:hover {
+  color: var(--text);
+}
+
+.segmented button[aria-pressed="true"] {
+  border-color: var(--control);
+  background: var(--surface);
+  color: var(--text);
 }
 
 /* Messages */
@@ -195,7 +247,7 @@ textarea {
   justify-items: start;
   gap: 0.75rem;
   padding: 0.75rem;
-  border-radius: 0.375rem;
+  border-radius: 0.5rem;
   background: var(--soft);
 }
 
@@ -221,13 +273,38 @@ textarea {
 }
 
 .empty {
-  padding: 2rem 1rem;
+  padding: 1.5rem 1rem;
   border: 1px dashed var(--control);
   border-radius: 0.5rem;
+  color: var(--muted);
   text-align: center;
 }
 
-/* Layout */
+/* Brand */
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.brand svg {
+  width: 1.75rem;
+}
+
+.brand rect {
+  fill: var(--accent);
+}
+
+.brand path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Access */
 
 .centered {
   display: grid;
@@ -237,21 +314,111 @@ textarea {
   padding: clamp(2rem, 12vh, 7rem) 0 2rem;
 }
 
+.auth {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+}
+
+/* Dark in both themes. */
+.auth-brand {
+  color-scheme: dark;
+  --surface: #101b2d;
+  --column: #0a1423;
+  --line: #1e2b41;
+  --muted: #a3b1c6;
+  --progress: #fbbf24;
+  --done: #4ade9f;
+  --link: #7db0ff;
+  padding: 1.25rem 1.5rem;
+  background: #050b14;
+  color: #f4f6fc;
+}
+
+.auth-headline,
+.preview {
+  display: none;
+}
+
+.auth-access {
+  display: grid;
+  align-content: center;
+  gap: 1.5rem;
+  width: min(100% - 3rem, 23rem);
+  margin: 0 auto;
+  padding: 2rem 0;
+}
+
+.auth-access form {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.auth-access h2 {
+  font-size: 1.75rem;
+}
+
+@media (min-width: 60rem) {
+  .auth {
+    grid-template-rows: none;
+    grid-template-columns: 1.2fr 1fr;
+  }
+
+  .auth-brand {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 2.5rem;
+    padding: 3rem clamp(3rem, 5vw, 5rem);
+  }
+
+  .auth-headline {
+    display: block;
+    align-self: end;
+    font-family: var(--title);
+    font-size: clamp(2.5rem, 4vw, 3.75rem);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+  }
+
+  .auth-headline span {
+    display: block;
+    color: #5b93ff;
+  }
+
+  .preview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .preview p {
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--surface);
+  }
+}
+
+/* Layout */
+
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.5rem max(1rem, 50vw - 32rem);
+  padding: 0.625rem max(1rem, 50vw - 44rem);
   border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--column);
 }
 
 .workspace {
   display: grid;
   align-items: start;
   gap: 1.5rem;
-  width: min(100% - 2rem, 64rem);
+  width: min(100% - 2rem, 88rem);
   margin: 1.5rem auto 3rem;
 }
 
@@ -262,22 +429,33 @@ textarea {
 .panel {
   display: grid;
   gap: 1rem;
-  padding: 1rem;
+  min-width: 0;
+  padding: 1.25rem;
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
   background: var(--surface);
 }
 
-@media (min-width: 52rem) {
+@media (min-width: 60rem) {
   .workspace {
     grid-template-columns: 18rem minmax(0, 1fr);
+    grid-auto-flow: dense;
+  }
+
+  .workspace > .panel {
+    grid-column: 1;
+  }
+
+  /* Next to both panels, however tall it is. */
+  .workspace > .tasks {
+    grid-column: 2;
+    grid-row: span 20;
   }
 }
 
 /* Tasks */
 
 .tasks,
-.tasks > section,
 .task-form {
   display: grid;
   gap: 1rem;
@@ -285,11 +463,67 @@ textarea {
 }
 
 .tasks {
-  gap: 1.5rem;
+  container-type: inline-size;
+  gap: 0.75rem;
 }
 
-.tasks > section {
+.tasks-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 0.75rem;
+}
+
+.tasks-heading h2 {
+  font-size: 1.5rem;
+}
+
+.board {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+
+@container (min-width: 42rem) {
+  .board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.column {
+  --status: var(--link);
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--column);
+}
+
+.column-in_progress {
+  --status: var(--progress);
+}
+
+.column-completed {
+  --status: var(--done);
+}
+
+.column-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.125rem 0.25rem;
+}
+
+.column h3,
+.preview strong {
+  color: var(--status);
+}
+
+.count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .task-list {
@@ -301,10 +535,21 @@ textarea {
 .task {
   display: grid;
   gap: 0.5rem;
+  min-width: 0;
   padding: 1rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   background: var(--surface);
+}
+
+.task .actions button {
+  min-height: 2.25rem;
+  padding-block: 0.25rem;
+  font-size: 0.9375rem;
+}
+
+.column .task {
+  padding: 0.875rem;
 }
 
 .task-heading {
@@ -324,7 +569,7 @@ textarea {
   padding: 0.125rem 0.5rem;
   border-radius: 0.25rem;
   background: var(--soft);
-  color: var(--accent);
+  color: var(--link);
   font-size: 0.8125rem;
   font-weight: 600;
 }
@@ -358,6 +603,34 @@ textarea {
 /* Takes no space but stays in the accessibility tree, so its first message is announced. */
 .report [role="status"]:empty {
   position: absolute;
+}
+
+.progress {
+  display: grid;
+  gap: 0.375rem;
+  font-weight: 600;
+}
+
+progress {
+  appearance: none;
+  width: 100%;
+  height: 0.5rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0.25rem;
+  background: var(--line);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+progress::-webkit-progress-value {
+  background: var(--done);
+}
+
+progress::-moz-progress-bar {
+  background: var(--done);
 }
 
 .metrics {

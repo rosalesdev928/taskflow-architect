@@ -6,6 +6,8 @@ const proxy = { '/api': process.env.API_PROXY_TARGET || 'http://localhost:3001' 
 
 export default defineConfig({
   plugins: [react()],
+  // The policy of the page blocks fonts embedded in the styles.
+  build: { assetsInlineLimit: 0 },
   server: { port: 5173, strictPort: true, proxy },
   // Serves the build under the policy that production uses.
   preview: {

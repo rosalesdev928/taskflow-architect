@@ -28,13 +28,16 @@ const TRANSITIONS: Record<TaskStatus, { to: TaskStatus; label: string }[]> = {
 
 interface TaskItemProps {
   task: Task;
+  /** The column already tells the status. */
+  inColumn: boolean;
   announce: (message: string) => void;
   /** Receives the focus if the item disappears while it has it. */
-  focusFallback: () => void;
+  focusFallback: (taskId: string) => void;
 }
 
-export function TaskItem({ task, announce, focusFallback }: TaskItemProps) {
+export function TaskItem({ task, inColumn, announce, focusFallback }: TaskItemProps) {
   const cache = useTaskCache();
+  const Title = inColumn ? 'h4' : 'h3';
   const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
   const item = useRef<HTMLLIElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -80,11 +83,12 @@ export function TaskItem({ task, announce, focusFallback }: TaskItemProps) {
   }, [mode]);
 
   // Without this, keyboard users would be sent back to the top of the page.
-  const fallback = useRef(focusFallback);
+  const fallback = useRef(() => focusFallback(task.id));
   useLayoutEffect(() => {
     const element = item.current;
     return () => {
-      if (element?.contains(document.activeElement)) fallback.current();
+      // Later, because the task may be about to appear in another column.
+      if (element?.contains(document.activeElement)) queueMicrotask(fallback.current);
     };
   }, []);
 
@@ -113,10 +117,12 @@ export function TaskItem({ task, announce, focusFallback }: TaskItemProps) {
   return (
     <li className="task" ref={item}>
       <div className="task-heading">
-        <h3 ref={title} tabIndex={-1} id={`task-${task.id}`}>
+        <Title ref={title} tabIndex={-1} id={`task-${task.id}`}>
           {task.title}
-        </h3>
-        <span className={`status status-${task.status}`}>{STATUS_LABELS[task.status]}</span>
+        </Title>
+        {!inColumn && (
+          <span className={`status status-${task.status}`}>{STATUS_LABELS[task.status]}</span>
+        )}
       </div>
       {task.description && <p className="description">{task.description}</p>}
       <p className="meta">

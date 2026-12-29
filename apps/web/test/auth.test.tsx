@@ -129,3 +129,13 @@ test('the next user never sees the tasks of the previous one', async () => {
   await screen.findByText('Cargando tareas…');
   expect(screen.queryByText('Secreto')).toBeNull();
 });
+
+test('can show the password', async () => {
+  await openApp();
+  const password = await screen.findByLabelText('Contraseña');
+  expect(password.getAttribute('type')).toBe('password');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Mostrar' }));
+
+  expect(password.getAttribute('type')).toBe('text');
+});
