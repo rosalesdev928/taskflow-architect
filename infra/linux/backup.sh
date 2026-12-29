@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Dumps the database, checks that the copy can be read and deletes the old ones.
-# Restore: docker compose exec -T postgres sh -c \
-#   'pg_restore --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <file
+# To go back to one of them: restore.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 umask 077
