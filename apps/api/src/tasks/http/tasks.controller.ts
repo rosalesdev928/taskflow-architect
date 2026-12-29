@@ -1,0 +1,142 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiHeader,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import type { FastifyReply } from 'fastify';
+import { AppError } from '../../shared/domain/app-error.js';
+import { UserId } from '../../shared/http/decorators.js';
+import { CreateTask } from '../application/create-task.js';
+import { DeleteTask } from '../application/delete-task.js';
+import { GetTask } from '../application/get-task.js';
+import { ListTasks } from '../application/list-tasks.js';
+import { ChangeTaskStatus, EditTask } from '../application/update-task.js';
+import { decodeCursor, encodeCursor } from './cursor.js';
+import {
+  ChangeStatusDto,
+  CreateTaskDto,
+  EditTaskDto,
+  ListTasksDto,
+  TaskPageResponse,
+  TaskResponse,
+} from './task.dto.js';
+
+@ApiTags('tasks')
+@ApiBearerAuth()
+@ApiUnauthorizedResponse()
+@ApiBadRequestResponse()
+@Controller('tasks')
+export class TasksController {
+  constructor(
+    @Inject(CreateTask) private readonly createTask: CreateTask,
+    @Inject(ListTasks) private readonly listTasks: ListTasks,
+    @Inject(GetTask) private readonly getTask: GetTask,
+    @Inject(EditTask) private readonly editTask: EditTask,
+    @Inject(ChangeTaskStatus) private readonly changeTaskStatus: ChangeTaskStatus,
+    @Inject(DeleteTask) private readonly deleteTask: DeleteTask,
+  ) {}
+
+  @Post()
+  @ApiHeader({ name: 'Idempotency-Key', required: false })
+  @ApiCreatedResponse({ type: TaskResponse })
+  @ApiOkResponse({ type: TaskResponse, description: 'The key was already used; original task' })
+  async create(
+    @UserId() userId: string,
+    @Body() body: CreateTaskDto,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<TaskResponse> {
+    if (idempotencyKey && idempotencyKey.length > 128) {
+      throw new AppError('invalid', 'Idempotency-Key is limited to 128 characters');
+    }
+    const { task, created } = await this.createTask.execute({
+      userId,
+      title: body.title,
+      description: body.description,
+      idempotencyKey: idempotencyKey || undefined,
+    });
+    reply.status(created ? 201 : 200);
+    return TaskResponse.from(task);
+  }
+
+  @Get()
+  @ApiOkResponse({ type: TaskPageResponse })
+  async list(@UserId() userId: string, @Query() query: ListTasksDto): Promise<TaskPageResponse> {
+    const page = await this.listTasks.execute({
+      userId,
+      status: query.status,
+      limit: query.limit,
+      after: query.cursor ? decodeCursor(query.cursor) : undefined,
+    });
+    return {
+      items: page.items.map(TaskResponse.from),
+      nextCursor: page.next && encodeCursor(page.next),
+    };
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ type: TaskResponse })
+  @ApiNotFoundResponse()
+  async get(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<TaskResponse> {
+    return TaskResponse.from(await this.getTask.execute(userId, id));
+  }
+
+  @Patch(':id')
+  @ApiOkResponse({ type: TaskResponse })
+  @ApiNotFoundResponse()
+  @ApiConflictResponse({ description: 'Stale version' })
+  async edit(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { version, title, description }: EditTaskDto,
+  ): Promise<TaskResponse> {
+    return TaskResponse.from(
+      await this.editTask.execute({ userId, id, version }, { title, description }),
+    );
+  }
+
+  @Patch(':id/status')
+  @ApiOkResponse({ type: TaskResponse })
+  @ApiNotFoundResponse()
+  @ApiConflictResponse({ description: 'Stale version or transition not allowed' })
+  async changeStatus(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { version, status }: ChangeStatusDto,
+  ): Promise<TaskResponse> {
+    return TaskResponse.from(await this.changeTaskStatus.execute({ userId, id, version }, status));
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse()
+  delete(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.deleteTask.execute(userId, id);
+  }
+}

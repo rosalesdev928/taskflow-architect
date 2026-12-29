@@ -1,0 +1,99 @@
+import { type Selectable, sql } from 'kysely';
+import type { Database, Db } from '../../shared/infrastructure/database.js';
+import type { TaskQuery, TaskRepository } from '../application/ports.js';
+import type { Task } from '../domain/task.js';
+
+export class KyselyTaskRepository implements TaskRepository {
+  constructor(private readonly db: Db) {}
+
+  async insert(task: Task, idempotencyKey?: string): Promise<{ task: Task; created: boolean }> {
+    const inserted = await this.db
+      .insertInto('app.tasks')
+      .values({ ...toRow(task), idempotency_key: idempotencyKey ?? null })
+      .onConflict((conflict) => conflict.columns(['user_id', 'idempotency_key']).doNothing())
+      .returning('id')
+      .executeTakeFirst();
+    if (inserted) return { task, created: true };
+
+    const original = await this.db
+      .selectFrom('app.tasks')
+      .selectAll()
+      .where('user_id', '=', task.userId)
+      .where('idempotency_key', '=', idempotencyKey ?? null)
+      .executeTakeFirstOrThrow();
+    return { task: toTask(original), created: false };
+  }
+
+  async find(userId: string, id: string): Promise<Task | null> {
+    const row = await this.db
+      .selectFrom('app.tasks')
+      .selectAll()
+      .where('id', '=', id)
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+    return row ? toTask(row) : null;
+  }
+
+  async list({ userId, status, after, limit }: TaskQuery): Promise<Task[]> {
+    let query = this.db.selectFrom('app.tasks').selectAll().where('user_id', '=', userId);
+    if (status) query = query.where('status', '=', status);
+    if (after) {
+      query = query.where(sql<boolean>`(created_at, id) < (${after.createdAt}, ${after.id}::uuid)`);
+    }
+    const rows = await query
+      .orderBy('created_at', 'desc')
+      .orderBy('id', 'desc')
+      .limit(limit)
+      .execute();
+    return rows.map(toTask);
+  }
+
+  async update(task: Task, expectedVersion: number): Promise<boolean> {
+    const { id, user_id, created_at, ...changes } = toRow(task);
+    const result = await this.db
+      .updateTable('app.tasks')
+      .set(changes)
+      .where('id', '=', id)
+      .where('user_id', '=', user_id)
+      .where('version', '=', expectedVersion)
+      .executeTakeFirst();
+    return result.numUpdatedRows === 1n;
+  }
+
+  async delete(userId: string, id: string): Promise<boolean> {
+    const result = await this.db
+      .deleteFrom('app.tasks')
+      .where('id', '=', id)
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+    return result.numDeletedRows === 1n;
+  }
+}
+
+function toRow(task: Task) {
+  return {
+    id: task.id,
+    user_id: task.userId,
+    title: task.title,
+    description: task.description,
+    status: task.status,
+    version: task.version,
+    created_at: task.createdAt,
+    updated_at: task.updatedAt,
+    completed_at: task.completedAt,
+  };
+}
+
+function toTask(row: Selectable<Database['app.tasks']>): Task {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    title: row.title,
+    description: row.description,
+    status: row.status,
+    version: row.version,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    completedAt: row.completed_at,
+  };
+}
