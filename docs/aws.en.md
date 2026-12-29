@@ -49,14 +49,14 @@ flowchart TB
 
 ## Decisions
 
-| Decision | Reason |
-|---|---|
-| CloudFront is the only way in | The balancer, the services and the data have no public address. |
-| ECS Fargate | Runs the same images as Docker Compose, with no servers to maintain. |
-| One role per service | Each one reads only its own secrets. Containers get no role, because the code does not call AWS. |
-| Amazon MQ for RabbitMQ | The same protocol as in local development. SQS would cost less, but the adapters of the relay and the worker would have to change. |
-| Ephemeral secrets | Terraform creates them without keeping them in its state. The exception is the RabbitMQ password, because Amazon MQ does not allow it. |
-| `high_availability` | One variable turns on the replicas in another zone for RDS, RabbitMQ, Valkey, NAT and the services. It is off to save money. |
+| Decision                      | Reason                                                                                                                                 |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| CloudFront is the only way in | The balancer, the services and the data have no public address.                                                                        |
+| ECS Fargate                   | Runs the same images as Docker Compose, with no servers to maintain.                                                                   |
+| One role per service          | Each one reads only its own secrets. Containers get no role, because the code does not call AWS.                                       |
+| Amazon MQ for RabbitMQ        | The same protocol as in local development. SQS would cost less, but the adapters of the relay and the worker would have to change.     |
+| Ephemeral secrets             | Terraform creates them without keeping them in its state. The exception is the RabbitMQ password, because Amazon MQ does not allow it. |
+| `high_availability`           | One variable turns on the replicas in another zone for RDS, RabbitMQ, Valkey, NAT and the services. It is off to save money.           |
 
 The security group of each component only accepts the connections of the diagram; they are listed in `network.tf`.
 

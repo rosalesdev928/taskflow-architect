@@ -49,14 +49,14 @@ flowchart TB
 
 ## Decisiones
 
-| Decisión | Motivo |
-|---|---|
-| CloudFront es la única entrada | El balanceador, los servicios y los datos no tienen dirección pública. |
-| ECS Fargate | Ejecuta las mismas imágenes que Docker Compose, sin servidores que mantener. |
-| Un rol por servicio | Cada uno solo lee sus propios secretos. Los contenedores no reciben ningún rol, porque el código no llama a AWS. |
-| Amazon MQ para RabbitMQ | Es el mismo protocolo que en local. SQS costaría menos, pero obligaría a cambiar los adaptadores del relay y del worker. |
-| Secretos efímeros | Terraform los crea sin guardarlos en su estado. La excepción es la contraseña de RabbitMQ, porque Amazon MQ no lo permite. |
-| `high_availability` | Una sola variable activa las réplicas en otra zona de RDS, RabbitMQ, Valkey, NAT y servicios. Está apagada para ahorrar. |
+| Decisión                       | Motivo                                                                                                                     |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| CloudFront es la única entrada | El balanceador, los servicios y los datos no tienen dirección pública.                                                     |
+| ECS Fargate                    | Ejecuta las mismas imágenes que Docker Compose, sin servidores que mantener.                                               |
+| Un rol por servicio            | Cada uno solo lee sus propios secretos. Los contenedores no reciben ningún rol, porque el código no llama a AWS.           |
+| Amazon MQ para RabbitMQ        | Es el mismo protocolo que en local. SQS costaría menos, pero obligaría a cambiar los adaptadores del relay y del worker.   |
+| Secretos efímeros              | Terraform los crea sin guardarlos en su estado. La excepción es la contraseña de RabbitMQ, porque Amazon MQ no lo permite. |
+| `high_availability`            | Una sola variable activa las réplicas en otra zona de RDS, RabbitMQ, Valkey, NAT y servicios. Está apagada para ahorrar.   |
 
 El grupo de seguridad de cada componente solo acepta las conexiones del diagrama; están listadas en `network.tf`.
 
