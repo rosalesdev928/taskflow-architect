@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { createDb } from '../../src/shared/infrastructure/database.js';
 import { client, ORIGIN, PASSWORD, signUp, startApp } from './helpers.js';
 
 let app: NestFastifyApplication;
@@ -11,6 +12,9 @@ afterAll(() => app.close());
 
 const refresh = (token: string, headers: object = {}) =>
   client(app)('POST', '/auth/refresh', undefined, { cookie: `refresh_token=${token}`, ...headers });
+
+const logout = (token: string) =>
+  client(app)('POST', '/auth/logout', undefined, { cookie: `refresh_token=${token}` });
 
 describe('register and login', () => {
   it('normalizes the email and never returns the password', async () => {
@@ -106,19 +110,65 @@ describe('refresh', () => {
     expect((await client(app)('POST', '/auth/refresh')).status).toBe(401);
   });
 
+  // Each race is repeated because the interleaving is up to the database.
+  it.each(Array.from({ length: 8 }, (_, round) => round))(
+    'leaves no live token when logout races a refresh (%i)',
+    async () => {
+      const { refreshToken } = await signUp(app);
+      const [refreshed] = await Promise.all([refresh(refreshToken), logout(refreshToken)]);
+      const successor = refreshed.cookies[0]?.value ?? 'none';
+      expect((await refresh(successor)).status).toBe(401);
+    },
+  );
+
+  it.each(Array.from({ length: 8 }, (_, round) => round))(
+    'survives simultaneous replays and a refresh of one family (%i)',
+    async () => {
+      const { refreshToken: first } = await signUp(app);
+      const second = (await refresh(first)).cookies[0]?.value ?? '';
+      const third = (await refresh(second)).cookies[0]?.value ?? '';
+      const [replayed, replayedToo, refreshed] = await Promise.all([
+        refresh(first),
+        refresh(second),
+        refresh(third),
+      ]);
+      expect([replayed.status, replayedToo.status]).toEqual([401, 401]);
+      const successor = refreshed.cookies[0]?.value ?? 'none';
+      expect((await refresh(successor)).status).toBe(401);
+    },
+  );
+
   it('rejects other sites', async () => {
-    const { refreshToken } = await signUp(app);
-    expect((await refresh(refreshToken, { origin: 'http://evil.test' })).status).toBe(403);
+    const { credentials, refreshToken } = await signUp(app);
+    const evil = { origin: 'http://evil.test' };
+    expect((await refresh(refreshToken, evil)).status).toBe(403);
+    expect((await client(app)('POST', '/auth/login', credentials, evil)).status).toBe(403);
     expect((await refresh(refreshToken)).status).toBe(200);
   });
 });
 
 it('logout ends the session', async () => {
   const { refreshToken } = await signUp(app);
-  const logout = await client(app)('POST', '/auth/logout', undefined, {
-    cookie: `refresh_token=${refreshToken}`,
-  });
-  expect(logout.status).toBe(204);
-  expect(logout.cookies[0]?.value).toBe('');
+  const response = await logout(refreshToken);
+  expect(response.status).toBe(204);
+  expect(response.cookies[0]?.value).toBe('');
   expect((await refresh(refreshToken)).status).toBe(401);
+});
+
+it('login removes the expired sessions of the user', async () => {
+  const shortLived = await startApp({ refreshTokenTtlSeconds: 1 });
+  const { credentials } = await signUp(shortLived);
+  await shortLived.close();
+  await new Promise((resolve) => setTimeout(resolve, 1_100));
+  await client(app)('POST', '/auth/login', credentials);
+
+  const db = createDb(inject('db'), console.error);
+  const sessions = await db
+    .selectFrom('app.refresh_sessions')
+    .innerJoin('app.users', 'app.users.id', 'app.refresh_sessions.user_id')
+    .select('app.refresh_sessions.id')
+    .where('email', '=', credentials.email)
+    .execute();
+  await db.destroy();
+  expect(sessions).toHaveLength(1);
 });

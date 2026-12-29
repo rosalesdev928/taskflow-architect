@@ -122,17 +122,27 @@ describe('listing', () => {
 });
 
 describe('invalid requests', () => {
+  // A valid JavaScript date that PostgreSQL cannot store.
+  const ancientCursor = Buffer.from(`-004800-01-01T00:00:00.000Z|${randomUUID()}`).toString(
+    'base64url',
+  );
+
   it.each([
     ['POST', '/tasks', {}],
     ['POST', '/tasks', { title: '   ' }],
     ['POST', '/tasks', { title: 'x'.repeat(201) }],
     ['POST', '/tasks', { title: 'ok', description: null }],
     ['POST', '/tasks', { title: 'ok', status: 'completed' }],
+    ['POST', '/tasks', { title: 'a\u0000b' }],
+    ['POST', '/tasks', { title: 'ok', description: 'a\u0000b' }],
+    ['PATCH', `/tasks/${randomUUID()}`, { version: 1, title: 'a\u0000b' }],
     ['GET', '/tasks?limit=0', undefined],
     ['GET', '/tasks?limit=101', undefined],
     ['GET', '/tasks?limit=abc', undefined],
     ['GET', '/tasks?status=archived', undefined],
     ['GET', '/tasks?cursor=broken', undefined],
+    ['GET', `/tasks?cursor=${ancientCursor}`, undefined],
+    ['GET', '/tasks/%zz', undefined],
     ['GET', '/tasks/not-a-uuid', undefined],
     ['PATCH', `/tasks/${randomUUID()}`, { title: 'no version' }],
     ['PATCH', `/tasks/${randomUUID()}/status`, { version: 1, status: 'archived' }],
