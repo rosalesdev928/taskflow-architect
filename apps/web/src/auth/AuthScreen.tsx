@@ -70,71 +70,75 @@ export function AuthScreen({ expired }: { expired: boolean }) {
 
   return (
     <main className="auth">
-      <div className="auth-brand">
-        <Brand />
-        <p className="auth-headline">Lleva cada tarea de pendiente a terminada.</p>
-        <Preview />
-      </div>
       <ThemeSwitch />
-      <div className="auth-access">
-        <form onSubmit={onSubmit} noValidate aria-labelledby="auth-title">
-          <h2 id="auth-title">{isLogin ? 'Inicia sesión' : 'Crea tu cuenta'}</h2>
-          <p className="notice" role="status" hidden={!notice}>
-            {notice}
+      <div className="auth-panel">
+        <div className="auth-access">
+          <Brand />
+          <form onSubmit={onSubmit} noValidate aria-labelledby="auth-title">
+            <h2 id="auth-title">{isLogin ? 'Inicia sesión' : 'Crea tu cuenta'}</h2>
+            <p className="notice" role="status" hidden={!notice}>
+              {notice}
+            </p>
+            <Field
+              id="email"
+              name="email"
+              label="Correo"
+              type="email"
+              autoComplete="username"
+              maxLength={254}
+              required
+              readOnly={submit.isPending}
+              error={emailError ? EMAIL_ERROR : undefined}
+            />
+            <Field
+              id="password"
+              name="password"
+              label="Contraseña"
+              type={visible ? 'text' : 'password'}
+              action={
+                <button
+                  type="button"
+                  className="icon"
+                  aria-controls="password"
+                  onClick={() => setVisible(!visible)}
+                >
+                  {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                  <span className="visually-hidden">
+                    {visible ? 'Ocultar' : 'Mostrar'} contraseña
+                  </span>
+                </button>
+              }
+              autoComplete={isLogin ? 'current-password' : 'new-password'}
+              maxLength={128}
+              required
+              readOnly={submit.isPending}
+              hint={isLogin ? undefined : PASSWORD_RULE}
+              error={
+                passwordError ? (isLogin ? 'Escribe tu contraseña.' : PASSWORD_RULE) : undefined
+              }
+            />
+            {submit.isError && <ErrorNotice>{describeFailure(submit.error, mode)}</ErrorNotice>}
+            <button type="submit" className="primary" aria-disabled={submit.isPending}>
+              {isLogin
+                ? submit.isPending
+                  ? 'Entrando…'
+                  : 'Entrar'
+                : submit.isPending
+                  ? 'Creando cuenta…'
+                  : 'Crear cuenta'}
+            </button>
+          </form>
+          <p>
+            {isLogin ? '¿Aún no tienes cuenta?' : '¿Ya tienes cuenta?'}{' '}
+            <button type="button" className="link" onClick={switchMode}>
+              {isLogin ? 'Crea una' : 'Inicia sesión'}
+            </button>
           </p>
-          <Field
-            id="email"
-            name="email"
-            label="Correo"
-            type="email"
-            autoComplete="username"
-            maxLength={254}
-            required
-            readOnly={submit.isPending}
-            error={emailError ? EMAIL_ERROR : undefined}
-          />
-          <Field
-            id="password"
-            name="password"
-            label="Contraseña"
-            type={visible ? 'text' : 'password'}
-            action={
-              <button
-                type="button"
-                className="icon"
-                aria-controls="password"
-                onClick={() => setVisible(!visible)}
-              >
-                {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-                <span className="visually-hidden">
-                  {visible ? 'Ocultar' : 'Mostrar'} contraseña
-                </span>
-              </button>
-            }
-            autoComplete={isLogin ? 'current-password' : 'new-password'}
-            maxLength={128}
-            required
-            readOnly={submit.isPending}
-            hint={isLogin ? undefined : PASSWORD_RULE}
-            error={passwordError ? (isLogin ? 'Escribe tu contraseña.' : PASSWORD_RULE) : undefined}
-          />
-          {submit.isError && <ErrorNotice>{describeFailure(submit.error, mode)}</ErrorNotice>}
-          <button type="submit" className="primary" aria-disabled={submit.isPending}>
-            {isLogin
-              ? submit.isPending
-                ? 'Entrando…'
-                : 'Entrar'
-              : submit.isPending
-                ? 'Creando cuenta…'
-                : 'Crear cuenta'}
-          </button>
-        </form>
-        <p>
-          {isLogin ? '¿Aún no tienes cuenta?' : '¿Ya tienes cuenta?'}{' '}
-          <button type="button" className="link" onClick={switchMode}>
-            {isLogin ? 'Crea una' : 'Inicia sesión'}
-          </button>
-        </p>
+        </div>
+        <div className="auth-aside" aria-hidden="true">
+          <p>Lleva cada tarea de pendiente a terminada.</p>
+          <Preview />
+        </div>
       </div>
     </main>
   );
@@ -143,7 +147,7 @@ export function AuthScreen({ expired }: { expired: boolean }) {
 /** One task crosses the board and ends completed: what the product does, at a glance. */
 function Preview() {
   return (
-    <div className="preview" aria-hidden="true">
+    <div className="preview">
       <div className="preview-column">
         <strong>Pendientes</strong>
         <p>Revisar el contrato</p>

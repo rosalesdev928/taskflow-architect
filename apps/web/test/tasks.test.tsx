@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
+import type { Task } from '../src/api';
 import { describeDueDate } from '../src/format';
 import {
   fakeApi,
@@ -151,6 +152,8 @@ describe('creating', () => {
     await userEvent.type(dialog().getByLabelText('Fecha límite'), '2027-01-15');
     // The second one is not confirmed with Enter, and must not be lost.
     await userEvent.type(dialog().getByLabelText('Etiquetas'), 'web{Enter}WEB{Enter}diseño');
+    await userEvent.type(dialog().getByLabelText('Pasos'), 'Diseñar{Enter}Revisar');
+    await userEvent.click(dialog().getByRole('checkbox', { name: 'Diseñar' }));
     await userEvent.click(dialog().getByRole('button', { name: 'Crear tarea' }));
 
     await screen.findByText('Creaste «Publicar la web».');
@@ -160,6 +163,11 @@ describe('creating', () => {
       priority: 'high',
       dueDate: '2027-01-15',
       labels: ['web', 'diseño'],
+      checklist: [
+        { text: 'Diseñar', done: true },
+        { text: 'Revisar', done: false },
+      ],
+      projectId: null,
     });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -173,7 +181,7 @@ describe('board', () => {
       query.get('status') === current.status ? page(current) : page(),
     );
     api.on('GET /tasks/task-1', () => json(current));
-    api.on('PATCH /tasks/task-1/status', ({ body }) => {
+    api.on('PATCH /tasks/task-1/place', ({ body }) => {
       if (body.version !== current.version) return problem(409);
       current = { ...current, status: body.status, version: current.version + 1 };
       return json(current);
@@ -200,14 +208,15 @@ describe('board', () => {
     expect(column('Pendientes').queryByText('Preparar informe')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(moved));
     await screen.findByText('«Preparar informe» pasó a en progreso.');
-    expect(api.to('PATCH /tasks/task-1/status')[0]?.body).toEqual({
+    expect(api.to('PATCH /tasks/task-1/place')[0]?.body).toEqual({
       version: 1,
       status: 'in_progress',
+      afterId: null,
     });
   });
 
   test('puts the task back if it could not be moved', async () => {
-    api.on('PATCH /tasks/task-1/status', networkFailure);
+    api.on('PATCH /tasks/task-1/place', networkFailure);
     await openApp();
     await column('Pendientes').findByText('Preparar informe');
 
@@ -225,14 +234,14 @@ describe('board', () => {
 
     await click('Empezar «Preparar informe»');
 
-    await screen.findByText(/cambió desde otro lugar/);
+    await screen.findByText(/El tablero cambió desde otro lugar/);
     await column('Completadas').findByText('Preparar informe');
   });
 
   test('explains that a task was already deleted elsewhere', async () => {
     await openApp();
     await column('Pendientes').findByText('Preparar informe');
-    api.on('PATCH /tasks/task-1/status', () => problem(404));
+    api.on('PATCH /tasks/task-1/place', () => problem(404));
     api.on('GET /tasks', () => page());
 
     await click('Completar «Preparar informe»');
@@ -249,7 +258,7 @@ describe('board', () => {
 
     await column('Completadas').findByText('Preparar informe anual');
     expect(api.to('PATCH /tasks/task-1')[0]?.body.version).toBe(1);
-    expect(api.to('PATCH /tasks/task-1/status')[0]?.body.version).toBe(2);
+    expect(api.to('PATCH /tasks/task-1/place')[0]?.body.version).toBe(2);
     await waitFor(() => expect(document.activeElement?.id).toBe('task-task-1'));
   });
 
@@ -271,7 +280,59 @@ describe('board', () => {
     // The status set in the other tab stays.
     await column('En progreso').findByText('Mi versión');
     expect(api.to('PATCH /tasks/task-1').map(({ body }) => body.version)).toEqual([1, 3]);
-    expect(api.to('PATCH /tasks/task-1/status')).toHaveLength(0);
+    expect(api.to('PATCH /tasks/task-1/place')).toHaveLength(0);
+  });
+
+  test('the keyboard changes the order and keeps the focus on the task', async () => {
+    let tasks = [
+      task({ id: 'a', title: 'A' }),
+      task({ id: 'b', title: 'B' }),
+      task({ id: 'c', title: 'C' }),
+    ];
+    api.on('GET /tasks', ({ query }) =>
+      query.get('status') === 'pending' ? page(...tasks) : page(),
+    );
+    api.on('PATCH /tasks/a/place', () => {
+      const [a, b, c] = tasks as [Task, Task, Task];
+      tasks = [b, { ...a, version: 2 }, c];
+      return json(tasks[1]);
+    });
+    await openApp();
+    (await column('Pendientes').findByRole('button', { name: 'A' })).focus();
+
+    await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    expect(api.to('PATCH /tasks/a/place')).toHaveLength(0);
+    await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+
+    await screen.findByText('«A» cambió de lugar.');
+    expect(api.to('PATCH /tasks/a/place')[0]?.body).toEqual({
+      version: 1,
+      status: 'pending',
+      afterId: 'b',
+    });
+    const names = column('Pendientes').getAllByRole('heading', { level: 4 });
+    expect(names.map((name) => name.textContent)).toEqual(['B', 'A', 'C']);
+    expect(document.activeElement?.id).toBe('task-a');
+  });
+
+  test('the history is asked for when it is opened', async () => {
+    api.on('GET /tasks/task-1/activity', () =>
+      json({
+        items: [
+          { type: 'status_changed', at: task().createdAt, from: 'pending', to: 'completed' },
+          { type: 'edited', at: task().createdAt, fields: ['title', 'checklist'] },
+          { type: 'created', at: task().createdAt },
+        ],
+      }),
+    );
+    await open();
+    expect(api.to('GET /tasks/task-1/activity')).toHaveLength(0);
+
+    await userEvent.click(dialog().getByText('Historial'));
+
+    await dialog().findByText('La pasaste de pendiente a completada');
+    dialog().getByText('Cambiaste el título y los pasos');
+    dialog().getByText('Creaste la tarea');
   });
 
   test('deletes only after a confirmation and does not lose the focus', async () => {
@@ -290,6 +351,62 @@ describe('board', () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tus tareas' })),
     );
+  });
+});
+
+describe('projects', () => {
+  const web = { id: '3f2b8c1e-5d4a-4b6f-9e7a-1c2d3e4f5a6b', name: 'Web', color: 'teal' };
+  beforeEach(() => api.on('GET /projects', () => json({ items: [web] })));
+
+  test('the chosen one filters the tasks and receives the new ones', async () => {
+    api.on('POST /tasks', ({ body }) => json(task(body), 201));
+    await openApp();
+    await userEvent.click(await screen.findByRole('link', { name: 'Web' }));
+    await screen.findByRole('heading', { name: 'Web' });
+    expect(api.to('GET /tasks').at(-1)?.query.get('projectId')).toBe(web.id);
+    expect(api.to('GET /tasks/summary').at(-1)?.query.get('projectId')).toBe(web.id);
+
+    await userEvent.type(await quickAdd(), 'Publicar{Enter}');
+    await screen.findByText('Creaste «Publicar».');
+    expect(api.to('POST /tasks')[0]?.body).toEqual({ title: 'Publicar', projectId: web.id });
+    screen.getByRole('link', { name: 'Todos' }).click();
+    await screen.findByRole('heading', { name: 'Tus tareas' });
+  });
+
+  test('one that no longer exists shows every task', async () => {
+    await openApp('#tablero/00000000-0000-4000-8000-000000000000');
+    await screen.findByRole('link', { name: 'Web' });
+    await screen.findByRole('heading', { name: 'Tus tareas' });
+    await waitFor(() => expect(api.to('GET /tasks').at(-1)?.query.has('projectId')).toBe(false));
+  });
+
+  test('are created with a color, edited, and deleted after a confirmation', async () => {
+    const api2 = { id: '7a1b8c1e-5d4a-4b6f-9e7a-1c2d3e4f5a6b', name: 'Api', color: 'red' };
+    api.on('POST /projects', () => {
+      api.on('GET /projects', () => json({ items: [api2, web] }));
+      return json(api2, 201);
+    });
+    await openApp();
+    await click('Nuevo proyecto');
+    await userEvent.click(dialog().getByRole('button', { name: 'Crear proyecto' }));
+    dialog().getByText('Escribe un nombre de hasta 60 caracteres.');
+    await userEvent.type(dialog().getByLabelText('Nombre'), 'Api');
+    await userEvent.click(dialog().getByLabelText('Rojo'));
+    await userEvent.click(dialog().getByRole('button', { name: 'Crear proyecto' }));
+    await screen.findByRole('heading', { name: 'Api' });
+    expect(api.to('POST /projects')[0]?.body).toEqual({ name: 'Api', color: 'red' });
+
+    api.on(`DELETE /projects/${api2.id}`, () => {
+      api.on('GET /projects', () => json({ items: [web] }));
+      return new Response(null, { status: 204 });
+    });
+    await click('Editar proyecto');
+    dialog().getByDisplayValue('Api');
+    await click('Eliminar');
+    await click('Sí, eliminar');
+    await screen.findByText('Eliminaste el proyecto «Api».');
+    await screen.findByRole('heading', { name: 'Tus tareas' });
+    expect(screen.queryByRole('link', { name: 'Api' })).toBeNull();
   });
 });
 

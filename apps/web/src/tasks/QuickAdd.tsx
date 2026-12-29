@@ -5,7 +5,7 @@ import { describeCreateError } from './TaskDialog';
 import { useCreateTask } from './useCreateTask';
 
 /** Several tasks in a row: type, Enter, type. */
-export function QuickAdd() {
+export function QuickAdd({ projectId }: { projectId: string | null }) {
   const input = useRef<HTMLInputElement>(null);
   const create = useCreateTask(() => {
     if (input.current) input.current.value = '';
@@ -14,7 +14,7 @@ export function QuickAdd() {
   function submit(event: FormEvent) {
     event.preventDefault();
     const title = input.current?.value.trim();
-    if (title && !create.isPending) create.mutate({ title });
+    if (title && !create.isPending) create.mutate({ title, projectId });
   }
 
   return (

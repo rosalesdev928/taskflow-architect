@@ -1,10 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
-import { X } from 'lucide-react';
-import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import {
-  changeTaskStatus,
   deleteTask,
   editTask,
+  placeTask,
   type Task,
   type TaskContent,
   type TaskPriority,
@@ -13,7 +12,10 @@ import {
 import { describeError, formatDateTime, rejectedField } from '../format';
 import { hasStatus } from '../http';
 import { useNotify } from '../notify';
-import { ErrorNotice, Field } from '../ui';
+import { useProjects } from '../projects/useProjects';
+import { DeleteButton, Dialog, ErrorNotice, Field } from '../ui';
+import { addStep, ChecklistField } from './ChecklistField';
+import { History } from './History';
 import { addLabel, LabelsField } from './LabelsField';
 import { PRIORITIES, STATUS_LABELS } from './labels';
 import { useCreateTask } from './useCreateTask';
@@ -27,23 +29,23 @@ export const describeCreateError = (error: unknown): string =>
 interface TaskDialogProps {
   /** Null to create one. */
   task: Task | null;
+  /** Where a new task goes unless the user chooses another one. */
+  projectId?: string | null;
   onClose: () => void;
 }
 
 /** Outside the lists, so the draft survives if the task changes column or leaves the filter. */
-export function TaskDialog({ task, onClose }: TaskDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
+export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps) {
+  const cache = useTaskCache();
+  const notify = useNotify();
+  const projects = useProjects().data ?? [];
   const [labels, setLabels] = useState(() => [...(task?.labels ?? [])]);
+  const [steps, setSteps] = useState(() => [...(task?.checklist ?? [])]);
   const [untitled, setUntitled] = useState(false);
   const create = useCreateTask(onClose);
   const save = useSaveTask(task, onClose);
   const { mutation } = save;
   const active = task ? mutation : create;
-
-  useLayoutEffect(() => {
-    dialog.current?.showModal();
-    dialog.current?.querySelector('input')?.focus();
-  }, []);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,6 +58,11 @@ export function TaskDialog({ task, onClose }: TaskDialogProps) {
       priority: data.get('priority') as TaskPriority,
       dueDate: String(data.get('dueDate')) || null,
       labels: addLabel(labels, String(data.get('label'))),
+      checklist: addStep(steps, String(data.get('step'))),
+      // The control is not there until the projects load.
+      projectId: data.has('projectId')
+        ? String(data.get('projectId')) || null
+        : (task?.projectId ?? projectId),
     };
     setUntitled(content.title === '');
     if (content.title === '') form.querySelector('input')?.focus();
@@ -64,14 +71,7 @@ export function TaskDialog({ task, onClose }: TaskDialogProps) {
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby="dialog-title" onClose={onClose}>
-      <header className="dialog-heading">
-        <h2 id="dialog-title">{task ? 'Editar tarea' : 'Nueva tarea'}</h2>
-        <button type="button" className="icon" onClick={onClose}>
-          <X aria-hidden="true" />
-          <span className="visually-hidden">Cerrar</span>
-        </button>
-      </header>
+    <Dialog title={task ? 'Editar tarea' : 'Nueva tarea'} onClose={onClose}>
       <form id="task-form" className="task-form" onSubmit={submit} noValidate>
         <div className="task-main">
           <Field
@@ -95,7 +95,7 @@ export function TaskDialog({ task, onClose }: TaskDialogProps) {
             name="description"
             label="Descripción (opcional)"
             maxLength={2000}
-            rows={8}
+            rows={4}
             readOnly={active.isPending}
             defaultValue={task?.description}
             error={
@@ -104,6 +104,8 @@ export function TaskDialog({ task, onClose }: TaskDialogProps) {
                 : undefined
             }
           />
+          <ChecklistField steps={steps} onChange={setSteps} />
+          {task && <History taskId={task.id} />}
         </div>
         <div className="task-properties">
           {task && (
@@ -113,6 +115,23 @@ export function TaskDialog({ task, onClose }: TaskDialogProps) {
                 {Object.entries(STATUS_LABELS).map(([id, label]) => (
                   <option key={id} value={id}>
                     {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {projects.length > 0 && (
+            <div className="field">
+              <label htmlFor="task-project">Proyecto</label>
+              <select
+                id="task-project"
+                name="projectId"
+                defaultValue={(task ? task.projectId : projectId) ?? ''}
+              >
+                <option value="">Sin proyecto</option>
+                {projects.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
                   </option>
                 ))}
               </select>
@@ -179,9 +198,21 @@ export function TaskDialog({ task, onClose }: TaskDialogProps) {
         <button type="submit" form="task-form" className="primary" aria-disabled={active.isPending}>
           {active.isPending ? 'Guardando…' : task ? 'Guardar cambios' : 'Crear tarea'}
         </button>
-        {task && <DeleteTask task={task} onDeleted={onClose} />}
+        {task && (
+          <DeleteButton
+            question="¿Eliminar esta tarea? No podrás recuperarla."
+            missing="Esta tarea ya no existe."
+            onConfirm={() => deleteTask(task.id)}
+            onDeleted={async () => {
+              // First, so the focus does not go to a card that is about to disappear.
+              await cache.refresh();
+              notify(`Eliminaste «${task.title}».`);
+              onClose();
+            }}
+          />
+        )}
       </footer>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -199,7 +230,7 @@ function useSaveTask(task: Task | null, onSaved: () => void) {
       if (hasChanges(saved, content)) saved = base.current = await editTask(saved, content);
       // Unless the user chose another status, the one set from another place stays.
       if (status !== task?.status && status !== saved.status) {
-        saved = base.current = await changeTaskStatus(saved, status);
+        saved = base.current = await placeTask(saved, status, null);
       }
       return saved;
     },
@@ -224,53 +255,3 @@ const hasChanges = (task: Task, content: TaskContent): boolean =>
   (Object.keys(content) as (keyof TaskContent)[]).some(
     (field) => JSON.stringify(task[field]) !== JSON.stringify(content[field]),
   );
-
-function DeleteTask({ task, onDeleted }: { task: Task; onDeleted: () => void }) {
-  const cache = useTaskCache();
-  const notify = useNotify();
-  const [confirming, setConfirming] = useState(false);
-  const cancel = useRef<HTMLButtonElement>(null);
-  const remove = useMutation({
-    mutationFn: () => deleteTask(task.id),
-    onSuccess: async () => {
-      // First, so the focus does not go to a card that is about to disappear.
-      await cache.refresh();
-      notify(`Eliminaste «${task.title}».`);
-      onDeleted();
-    },
-  });
-
-  useEffect(() => {
-    if (confirming) cancel.current?.focus();
-  }, [confirming]);
-
-  if (!confirming) {
-    return (
-      <button type="button" className="quiet delete" onClick={() => setConfirming(true)}>
-        Eliminar
-      </button>
-    );
-  }
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls.
-    <div className="confirm" role="group" aria-labelledby="delete-question">
-      <p id="delete-question">¿Eliminar esta tarea? No podrás recuperarla.</p>
-      <button
-        type="button"
-        className="danger"
-        aria-disabled={remove.isPending}
-        onClick={() => remove.isPending || remove.mutate()}
-      >
-        {remove.isPending ? 'Eliminando…' : 'Sí, eliminar'}
-      </button>
-      <button type="button" ref={cancel} onClick={() => setConfirming(false)}>
-        Cancelar
-      </button>
-      {remove.isError && (
-        <ErrorNotice>
-          {hasStatus(remove.error, 404) ? 'Esta tarea ya no existe.' : describeError(remove.error)}
-        </ErrorNotice>
-      )}
-    </div>
-  );
-}

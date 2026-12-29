@@ -1,10 +1,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ChartColumn, Kanban, List, LogOut, Plus, Search } from 'lucide-react';
+import { ChartColumn, Kanban, List, LogOut, Pencil, Plus, Search } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { getMe, type TaskPriority } from './api';
+import { getMe, type Project, type TaskPriority } from './api';
 import { describeError } from './format';
 import { useNotify } from './notify';
 import { Overview } from './overview/Overview';
+import { ProjectDialog } from './projects/ProjectDialog';
+import { useProjects } from './projects/useProjects';
 import { logout } from './session';
 import { PRIORITIES } from './tasks/labels';
 import { TasksView } from './tasks/TasksView';
@@ -16,11 +18,15 @@ const SECTIONS = [
   { hash: '#lista', label: 'Lista', Icon: List },
   { hash: '#resumen', label: 'Resumen', Icon: ChartColumn },
 ];
+const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
 const SEARCH_DELAY_MS = 250;
 const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 
-/** The section lives in the address, so reloading, going back and links work. */
-function useSection(): string {
+const linkTo = (section: string, projectId: string | null) =>
+  projectId ? `${section}/${projectId}` : section;
+
+/** The section and the project live in the address, so reloading, going back and links work. */
+function useLocation(): { section: string; projectId: string | null } {
   const hash = useSyncExternalStore(
     (listener) => {
       window.addEventListener('hashchange', listener);
@@ -28,17 +34,28 @@ function useSection(): string {
     },
     () => window.location.hash,
   );
-  return SECTIONS.some((section) => section.hash === hash) ? hash : '#tablero';
+  const [section = '', projectId = ''] = hash.split('/');
+  return {
+    section: SECTIONS.some((known) => known.hash === section) ? section : '#tablero',
+    projectId: UUID.test(projectId) ? projectId : null,
+  };
 }
 
 export function Workspace() {
-  const section = useSection();
+  const location = useLocation();
+  const { section } = location;
+  const projects = useProjects().data;
+  const project = projects?.find(({ id }) => id === location.projectId);
+  // A project deleted from another place is ignored, once we know it is not there.
+  const projectId = projects && !project ? null : location.projectId;
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Project | 'new' | null>(null);
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
   const [priority, setPriority] = useState<TaskPriority | null>(null);
-  const newTask = useRef<HTMLButtonElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
+  // What opened a dialog gets the focus back when it closes.
+  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(text.trim()), SEARCH_DELAY_MS);
@@ -56,15 +73,63 @@ export function Workspace() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  function openDialog(open: () => void) {
+    opener.current = document.activeElement as HTMLElement;
+    open();
+  }
+
+  function closeDialogs() {
+    setCreating(false);
+    setEditing(null);
+    // After the dialog is gone, because the page behind it cannot take the focus.
+    setTimeout(() => {
+      const target = opener.current;
+      (target?.isConnected ? target : document.getElementById('page-title'))?.focus();
+    });
+  }
+
   return (
     <div className="shell">
       <aside className="sidebar">
         <Brand />
-        <nav aria-label="Secciones">
+        <nav className="sections" aria-label="Secciones">
           {SECTIONS.map(({ hash, label, Icon }) => (
-            <a key={hash} href={hash} aria-current={section === hash ? 'page' : undefined}>
+            <a
+              key={hash}
+              href={linkTo(hash, projectId)}
+              aria-current={section === hash ? 'page' : undefined}
+            >
               <Icon aria-hidden="true" />
               {label}
+            </a>
+          ))}
+        </nav>
+        <nav className="projects" aria-label="Proyectos">
+          <div className="projects-heading">
+            <h2>Proyectos</h2>
+            <button
+              type="button"
+              className="icon"
+              title="Nuevo proyecto"
+              onClick={() => openDialog(() => setEditing('new'))}
+            >
+              <Plus aria-hidden="true" />
+              <span className="visually-hidden">Nuevo proyecto</span>
+            </button>
+          </div>
+          <a href={section} aria-current={projectId ? undefined : 'true'}>
+            <i className="dot dot-all" />
+            <span>Todos</span>
+          </a>
+          {projects?.map(({ id, name, color }) => (
+            <a
+              key={id}
+              href={linkTo(section, id)}
+              title={name}
+              aria-current={projectId === id ? 'true' : undefined}
+            >
+              <i className={`dot dot-${color}`} />
+              <span>{name}</span>
             </a>
           ))}
         </nav>
@@ -73,57 +138,83 @@ export function Workspace() {
 
       <main className="content">
         <header className="toolbar">
-          {section !== '#resumen' && (
-            <>
-              <div className="search">
-                <Search aria-hidden="true" />
-                <input
-                  ref={searchBox}
-                  type="search"
-                  aria-label="Buscar tareas"
-                  placeholder="Buscar por texto o etiqueta"
-                  maxLength={100}
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                />
-                <kbd>{isMac ? '⌘ K' : 'Ctrl K'}</kbd>
-              </div>
-              <select
-                aria-label="Filtrar por prioridad"
-                value={priority ?? ''}
-                onChange={(event) => setPriority((event.target.value || null) as typeof priority)}
-              >
-                <option value="">Toda prioridad</option>
-                {PRIORITIES.map(({ id, label }) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </>
+          <h2 id="page-title" tabIndex={-1}>
+            {project && <i className={`dot dot-${project.color}`} />}
+            {project?.name ?? (section === '#resumen' ? 'Resumen' : 'Tus tareas')}
+          </h2>
+          {project && (
+            <button
+              type="button"
+              className="icon"
+              title="Editar proyecto"
+              onClick={() => openDialog(() => setEditing(project))}
+            >
+              <Pencil aria-hidden="true" />
+              <span className="visually-hidden">Editar proyecto</span>
+            </button>
           )}
-          <button
-            ref={newTask}
-            type="button"
-            className="primary new-task"
-            onClick={() => setCreating(true)}
-          >
-            <Plus aria-hidden="true" />
-            Nueva tarea
-          </button>
+          <div className="toolbar-end">
+            {section !== '#resumen' && (
+              <>
+                <div className="search">
+                  <Search aria-hidden="true" />
+                  <input
+                    ref={searchBox}
+                    type="search"
+                    aria-label="Buscar tareas"
+                    placeholder="Buscar"
+                    maxLength={100}
+                    value={text}
+                    onChange={(event) => setText(event.target.value)}
+                  />
+                  <kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+                </div>
+                <select
+                  aria-label="Filtrar por prioridad"
+                  value={priority ?? ''}
+                  onChange={(event) => setPriority((event.target.value || null) as typeof priority)}
+                >
+                  <option value="">Toda prioridad</option>
+                  {PRIORITIES.map(({ id, label }) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            <button
+              type="button"
+              className="primary"
+              onClick={() => openDialog(() => setCreating(true))}
+            >
+              <Plus aria-hidden="true" />
+              Nueva tarea
+            </button>
+          </div>
         </header>
-        {section === '#resumen' && <Overview />}
+        {section === '#resumen' && <Overview projectId={projectId} />}
         <TasksView
           view={section === '#resumen' ? 'none' : section === '#lista' ? 'list' : 'board'}
-          filters={{ search, priority }}
+          filters={{ search, priority, projectId }}
           creating={creating}
-          onCreatingEnd={() => {
-            setCreating(false);
-            // After the dialog is gone, because the page behind it cannot take the focus.
-            setTimeout(() => newTask.current?.focus());
-          }}
+          onCreatingEnd={closeDialogs}
         />
       </main>
+      {editing && (
+        <ProjectDialog
+          project={editing === 'new' ? null : editing}
+          onClose={closeDialogs}
+          onSaved={({ id }) => {
+            window.location.hash = linkTo(section, id);
+            closeDialogs();
+          }}
+          onDeleted={() => {
+            window.location.hash = section;
+            closeDialogs();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -149,12 +240,15 @@ function Account() {
       )}
       <button
         type="button"
-        className="quiet sign-out"
+        className="icon sign-out"
+        title="Cerrar sesión"
         aria-disabled={signOut.isPending}
         onClick={() => signOut.isPending || signOut.mutate()}
       >
         <LogOut aria-hidden="true" />
-        <span>{signOut.isPending ? 'Cerrando sesión…' : 'Cerrar sesión'}</span>
+        <span className="visually-hidden">
+          {signOut.isPending ? 'Cerrando sesión…' : 'Cerrar sesión'}
+        </span>
       </button>
     </div>
   );

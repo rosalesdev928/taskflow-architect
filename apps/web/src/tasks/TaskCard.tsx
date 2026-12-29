@@ -1,12 +1,13 @@
 import { useDraggable } from '@dnd-kit/core';
-import { AlignLeft, Circle, CircleCheck, Play } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
+import { AlignLeft, ArrowUpToLine, Circle, CircleCheck, Play } from 'lucide-react';
+import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
 import type { Task, TaskStatus } from '../api';
-import { DueMark, Label, PriorityMark, STATUS_LABELS } from './labels';
+import { DueMark, Label, PriorityMark, ProjectMark, STATUS_LABELS, StepsMark } from './labels';
 
 export interface TaskActions {
   open: (task: Task) => void;
-  move: (task: Task, status: TaskStatus) => void;
+  /** After another task of that column, or first. */
+  move: (task: Task, status: TaskStatus, afterId?: string | null) => void;
   /** Finds where the focus goes when the card that had it leaves its place. */
   refocus: (taskId: string) => void;
 }
@@ -16,9 +17,16 @@ interface TaskCardProps {
   actions: TaskActions;
   /** In a row the status is not obvious, and there is nowhere to drag it. */
   isRow: boolean;
+  /** Unless the filter already says it. */
+  showProject: boolean;
+  /** Moves the card one place in its column. Absent where the order cannot change. */
+  onStep?: ((direction: -1 | 1) => void) | undefined;
+  isFirst?: boolean;
+  isDropAbove?: boolean;
 }
 
-export function TaskCard({ task, actions, isRow }: TaskCardProps) {
+export function TaskCard({ isDropAbove = false, ...card }: TaskCardProps) {
+  const { task, actions, isRow } = card;
   const item = useRef<HTMLLIElement>(null);
   const { setNodeRef, listeners, isDragging } = useDraggable({
     id: task.id,
@@ -42,17 +50,32 @@ export function TaskCard({ task, actions, isRow }: TaskCardProps) {
         item.current = element;
         setNodeRef(element);
       }}
-      className={`card${isRow ? ' card-row' : ''}${isDragging ? ' card-dragging' : ''}`}
+      className={`card${isRow ? ' card-row' : ''}${isDragging ? ' card-dragging' : ''}${isDropAbove ? ' drop-below' : ''}`}
+      data-task={task.id}
       {...listeners}
     >
-      <CardContent task={task} actions={actions} isRow={isRow} />
+      <CardContent {...card} />
     </li>
   );
 }
 
-export function CardContent({ task, actions, isRow }: TaskCardProps) {
+export function CardContent({
+  task,
+  actions,
+  isRow,
+  showProject,
+  onStep,
+  isFirst = true,
+}: TaskCardProps) {
   const done = task.status === 'completed';
   const Title = isRow ? 'h3' : 'h4';
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    event.preventDefault();
+    onStep?.(event.key === 'ArrowUp' ? -1 : 1);
+  }
+
   return (
     <>
       <button
@@ -72,6 +95,8 @@ export function CardContent({ task, actions, isRow }: TaskCardProps) {
             className="card-title"
             id={`task-${task.id}`}
             onClick={() => actions.open(task)}
+            onKeyDown={onKeyDown}
+            aria-keyshortcuts={onStep && 'Alt+ArrowUp Alt+ArrowDown'}
           >
             {task.title}
           </button>
@@ -89,25 +114,40 @@ export function CardContent({ task, actions, isRow }: TaskCardProps) {
           )}
           <PriorityMark priority={task.priority} />
           <DueMark task={task} />
+          <StepsMark steps={task.checklist} />
           {task.description && (
-            <span className="mark" title="Tiene descripción">
+            <span className="mark description-mark" title="Tiene descripción">
               <AlignLeft aria-hidden="true" />
               <span className="visually-hidden">Tiene descripción</span>
             </span>
           )}
+          {showProject && <ProjectMark id={task.projectId} />}
         </div>
       </div>
-      {task.status === 'pending' && (
-        <button
-          type="button"
-          className="icon start"
-          title="Empezar"
-          onClick={() => actions.move(task, 'in_progress')}
-        >
-          <Play aria-hidden="true" />
-          <span className="visually-hidden">Empezar «{task.title}»</span>
-        </button>
-      )}
+      <div className="card-actions">
+        {!isRow && !isFirst && (
+          <button
+            type="button"
+            className="icon"
+            title="Mover al inicio"
+            onClick={() => actions.move(task, task.status)}
+          >
+            <ArrowUpToLine aria-hidden="true" />
+            <span className="visually-hidden">Mover «{task.title}» al inicio</span>
+          </button>
+        )}
+        {task.status === 'pending' && (
+          <button
+            type="button"
+            className="icon"
+            title="Empezar"
+            onClick={() => actions.move(task, 'in_progress')}
+          >
+            <Play aria-hidden="true" />
+            <span className="visually-hidden">Empezar «{task.title}»</span>
+          </button>
+        )}
+      </div>
     </>
   );
 }

@@ -150,26 +150,70 @@ test('a task is planned in the dialog and found by its label', async ({ page }) 
   await expect(card).toBeVisible();
 });
 
-test('a task is dragged to another column', async ({ page, isMobile }) => {
+test('tasks are dragged to another column and to another place', async ({ page, isMobile }) => {
   test.skip(isMobile, 'on a phone the columns are stacked and the card has buttons');
   await signUp(page);
-  await createTask(page, 'Arrastrada');
-  const card = await task(page, 'Arrastrada').boundingBox();
-  const target = await column(page, 'En progreso').boundingBox();
-  if (!card || !target) throw new Error('The board is not visible');
+  for (const title of ['Tercera', 'Segunda', 'Primera']) await createTask(page, title);
+  const drag = async (title: string, onto: ReturnType<typeof task>, side: 'above' | 'below') => {
+    const card = await task(page, title).boundingBox();
+    const target = await onto.boundingBox();
+    if (!card || !target) throw new Error('The board is not visible');
+    const [x, y] = [card.x + card.width / 2, card.y + card.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    const edge = side === 'above' ? target.y + 2 : target.y + target.height - 2;
+    await page.mouse.move(target.x + target.width / 2, edge, { steps: 10 });
+    await page.mouse.up();
+  };
+  const titles = (name: string) => column(page, name).getByRole('heading', { level: 4 });
 
-  await page.mouse.move(card.x + card.width / 2, card.y + 10);
-  await page.mouse.down();
-  await page.mouse.move(target.x + target.width / 2, target.y + 200, { steps: 10 });
-  await page.mouse.up();
+  await drag('Primera', task(page, 'Segunda'), 'below');
+  await expect(titles('Pendientes')).toHaveText(['Segunda', 'Primera', 'Tercera']);
+  await expect(page.getByText('«Primera» cambió de lugar.')).toBeVisible();
+  await drag('Tercera', task(page, 'Segunda'), 'above');
+  await expect(titles('Pendientes')).toHaveText(['Tercera', 'Segunda', 'Primera']);
+  await expect(page.getByText('«Tercera» cambió de lugar.')).toBeVisible();
+  await drag('Segunda', column(page, 'En progreso'), 'above');
+  await expect(titles('En progreso')).toHaveText(['Segunda']);
+  await expect(page.getByText('«Segunda» pasó a en progreso.')).toBeVisible();
 
-  await expect(
-    column(page, 'En progreso').getByRole('heading', { name: 'Arrastrada' }),
-  ).toBeVisible();
   await page.reload();
-  await expect(
-    column(page, 'En progreso').getByRole('heading', { name: 'Arrastrada' }),
-  ).toBeVisible();
+  await expect(titles('Pendientes')).toHaveText(['Tercera', 'Primera']);
+  await expect(titles('En progreso')).toHaveText(['Segunda']);
+});
+
+test('a project groups its tasks, which stay when it is deleted', async ({ page }) => {
+  await signUp(page);
+  await createTask(page, 'Sin proyecto');
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+  await page.getByLabel('Nombre').fill('Tienda');
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+  await expect(page.getByRole('heading', { name: 'Tienda' })).toBeVisible();
+  await expect(task(page, 'Sin proyecto')).toHaveCount(0);
+
+  await createTask(page, 'Pasarela de pago');
+  await open(page, 'Pasarela de pago');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Pasos').fill('Elegir proveedor');
+  await dialog.getByLabel('Pasos').press('Enter');
+  await dialog.getByRole('checkbox', { name: 'Elegir proveedor' }).check();
+  await dialog.getByLabel('Pasos').fill('Probar');
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(task(page, 'Pasarela de pago').getByText('1/2')).toBeVisible();
+
+  await page.reload();
+  await open(page, 'Pasarela de pago');
+  await dialog.getByText('Historial').click();
+  await expect(dialog.getByText('Cambiaste los pasos')).toBeVisible();
+  await expect(dialog.getByText('Creaste la tarea')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cerrar' }).click();
+
+  await page.getByRole('button', { name: 'Editar proyecto' }).click();
+  await page.getByRole('button', { name: 'Eliminar' }).click();
+  await page.getByRole('button', { name: 'Sí, eliminar' }).click();
+  await expect(page.getByRole('heading', { name: 'Tus tareas' })).toBeVisible();
+  await expect(task(page, 'Pasarela de pago')).toBeVisible();
+  await expect(task(page, 'Sin proyecto')).toBeVisible();
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -196,8 +240,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await open(page, 'Pendiente');
     await page.getByLabel('Etiquetas').fill('diseño');
     await page.getByLabel('Etiquetas').press('Enter');
+    await page.getByLabel('Pasos').fill('Revisar');
+    await page.getByLabel('Pasos').press('Enter');
+    await page.getByText('Historial').click();
+    await expect(page.getByText('Creaste la tarea')).toBeVisible();
     await check('dialog');
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+    await check('project dialog');
+    await page.getByLabel('Nombre').fill('Tienda');
+    await page.getByRole('button', { name: 'Crear proyecto' }).click();
+    await expect(page.getByRole('heading', { name: 'Tienda' })).toBeVisible();
+    await check('empty project');
+    await page.getByRole('link', { name: 'Todos' }).click();
     await page.getByRole('link', { name: 'Lista' }).click();
     await expect(task(page, 'Terminada')).toBeVisible();
     await check('list');

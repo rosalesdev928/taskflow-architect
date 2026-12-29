@@ -20,6 +20,7 @@ export function fakeApi() {
     'POST /auth/refresh': () => json(session('ana')),
     'GET /tasks': () => json({ items: [], nextCursor: null }),
     'GET /tasks/summary': () => json(summary()),
+    'GET /projects': () => json({ items: [] }),
     'GET /users/me': () => json({ id: 'ana', email: 'ana@example.com' }),
   };
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -79,6 +80,8 @@ export const task = (changes: Partial<Task> = {}): Task => ({
   priority: 'medium',
   dueDate: null,
   labels: [],
+  checklist: [],
+  projectId: null,
   version: 1,
   createdAt: '2026-12-01T15:00:00.000Z',
   updatedAt: '2026-12-01T15:00:00.000Z',

@@ -1,11 +1,18 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { changeTaskStatus, type Task, type TaskStatus } from '../api';
+import { placeTask, type Task, type TaskStatus } from '../api';
 import { describeError } from '../format';
 import { hasStatus } from '../http';
 import { useNotify } from '../notify';
 import { STATUS_LABELS } from './labels';
 import { useTaskCache } from './useTaskCache';
+
+interface Move {
+  task: Task;
+  status: TaskStatus;
+  /** The task that ends right above, or null to go first. */
+  afterId: string | null;
+}
 
 /** Moves a task at once, and puts it back if the API refuses. */
 export function useMoveTask() {
@@ -15,24 +22,29 @@ export function useMoveTask() {
   const moving = useRef(new Set<string>());
 
   const { mutate } = useMutation({
-    mutationFn: ({ task, status }: { task: Task; status: TaskStatus }) =>
-      changeTaskStatus(task, status),
-    onMutate: async ({ task, status }) => {
+    mutationFn: ({ task, status, afterId }: Move) => placeTask(task, status, afterId),
+    onMutate: async ({ task, status, afterId }) => {
       await cache.pause();
+      const previous = cache.above(task);
       const completedAt = status === 'completed' ? new Date().toISOString() : null;
-      cache.replace({ ...task, status, completedAt });
+      cache.replace({ ...task, status, completedAt }, afterId);
+      return { previous };
     },
-    onSuccess: (updated) => {
+    onSuccess: (updated, { task }) => {
       cache.replace(updated);
-      notify(`«${updated.title}» pasó a ${STATUS_LABELS[updated.status].toLowerCase()}.`);
+      notify(
+        updated.status === task.status
+          ? `«${updated.title}» cambió de lugar.`
+          : `«${updated.title}» pasó a ${STATUS_LABELS[updated.status].toLowerCase()}.`,
+      );
     },
-    onError: async (error, { task }) => {
-      cache.replace(task);
+    onError: async (error, { task }, context) => {
+      cache.replace(task, context?.previous);
       if (hasStatus(error, 404)) return notify(`«${task.title}» ya no existe.`, true);
       if (!hasStatus(error, 409)) {
         return notify(`No pudimos mover «${task.title}». ${describeError(error)}`, true);
       }
-      notify(`«${task.title}» cambió desde otro lugar. Revisa su versión actual.`, true);
+      notify('El tablero cambió desde otro lugar. Revisa cómo está ahora.', true);
     },
     onSettled: (_data, _error, { task }) => {
       moving.current.delete(task.id);
@@ -40,9 +52,9 @@ export function useMoveTask() {
     },
   });
 
-  return (task: Task, status: TaskStatus) => {
+  return (task: Task, status: TaskStatus, afterId: string | null = null) => {
     if (moving.current.has(task.id)) return;
     moving.current.add(task.id);
-    mutate({ task, status });
+    mutate({ task, status, afterId });
   };
 }

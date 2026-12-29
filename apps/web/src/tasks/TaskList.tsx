@@ -1,9 +1,10 @@
 import { useDroppable } from '@dnd-kit/core';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useRef } from 'react';
-import { listTasks, type TaskFilters, type TaskStatus } from '../api';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { listTasks, type Task, type TaskFilters, type TaskStatus } from '../api';
 import { describeError } from '../format';
 import { ErrorNotice } from '../ui';
+import type { DropPlace } from './dropPlace';
 import { type TaskActions, TaskCard } from './TaskCard';
 import { listKey } from './useTaskCache';
 
@@ -12,6 +13,7 @@ interface TaskListProps {
   empty: string;
   actions: TaskActions;
   isRow?: boolean;
+  dropPlace?: DropPlace | null;
 }
 
 function useTaskList(filters: TaskFilters) {
@@ -25,7 +27,13 @@ function useTaskList(filters: TaskFilters) {
   });
 }
 
-export function TaskList({ filters, empty, actions, isRow = true }: TaskListProps) {
+export function TaskList({
+  filters,
+  empty,
+  actions,
+  isRow = true,
+  dropPlace = null,
+}: TaskListProps) {
   const list = useTaskList(filters);
   const tasks = list.data?.pages.flatMap((page) => page.items) ?? [];
 
@@ -37,6 +45,21 @@ export function TaskList({ filters, empty, actions, isRow = true }: TaskListProp
     loadedFrom.current = null;
     document.getElementById(`task-${firstNew}`)?.focus();
   }, [firstNew]);
+
+  // Changing the order of the page takes the focus away from the card that moves.
+  const stepped = useRef<string | null>(null);
+  const order = tasks.map(({ id }) => id).join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it has to run when the order changes.
+  useLayoutEffect(() => {
+    if (stepped.current) document.getElementById(`task-${stepped.current}`)?.focus();
+    stepped.current = null;
+  }, [order]);
+
+  function step(task: Task, index: number, direction: -1 | 1) {
+    if (!tasks[index + direction]) return;
+    stepped.current = task.id;
+    actions.move(task, task.status, tasks[direction === 1 ? index + 1 : index - 2]?.id ?? null);
+  }
 
   function loadMore() {
     if (list.isFetchingNextPage) return;
@@ -65,9 +88,20 @@ export function TaskList({ filters, empty, actions, isRow = true }: TaskListProp
         </p>
       )}
       {tasks.length > 0 && (
-        <ul className={isRow ? 'cards rows' : 'cards'}>
-          {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} actions={actions} isRow={isRow} />
+        <ul
+          className={`cards${isRow ? ' rows' : ''}${dropPlace?.afterId === null ? ' drop-first' : ''}`}
+        >
+          {tasks.map((task, index) => (
+            <TaskCard
+              key={task.id}
+              task={task}
+              actions={actions}
+              isRow={isRow}
+              showProject={!filters.projectId}
+              isFirst={index === 0}
+              isDropAbove={dropPlace?.afterId === task.id}
+              onStep={isRow ? undefined : (direction) => step(task, index, direction)}
+            />
           ))}
         </ul>
       )}
@@ -106,6 +140,7 @@ export function TaskColumn({ status, title, icon, total, children, ...list }: Ta
     <section
       ref={setNodeRef}
       className={`column column-${status}${isOver ? ' column-over' : ''}`}
+      data-column={status}
       aria-labelledby={`column-${status}`}
     >
       <div className="column-heading">

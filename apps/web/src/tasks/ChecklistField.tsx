@@ -1,0 +1,88 @@
+import { X } from 'lucide-react';
+import { type KeyboardEvent, useId, useState } from 'react';
+import type { ChecklistItem } from '../api';
+
+const MAX_ITEMS = 30;
+
+/** Ignores blanks and those over the limit. */
+export function addStep(steps: ChecklistItem[], text: string): ChecklistItem[] {
+  const trimmed = text.trim();
+  return trimmed && steps.length < MAX_ITEMS ? [...steps, { text: trimmed, done: false }] : steps;
+}
+
+interface ChecklistFieldProps {
+  steps: ChecklistItem[];
+  onChange: (steps: ChecklistItem[]) => void;
+}
+
+export function ChecklistField({ steps, onChange }: ChecklistFieldProps) {
+  const id = useId();
+  const [text, setText] = useState('');
+  const isFull = steps.length >= MAX_ITEMS;
+  const done = steps.filter((step) => step.done).length;
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || !text.trim()) return;
+    event.preventDefault();
+    onChange(addStep(steps, text));
+    setText('');
+  }
+
+  return (
+    <div className="field">
+      <label htmlFor={id}>
+        Pasos
+        {steps.length > 0 && (
+          <span className="count">
+            {done} de {steps.length}
+          </span>
+        )}
+      </label>
+      {steps.length > 0 && (
+        <>
+          <progress value={done} max={steps.length} aria-label="Pasos completados" />
+          <ul className="steps">
+            {steps.map((step, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: two steps can be equal, and none has state.
+              <li key={index}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={step.done}
+                    onChange={() =>
+                      onChange(steps.map((s) => (s === step ? { ...s, done: !s.done } : s)))
+                    }
+                  />
+                  <span>{step.text}</span>
+                </label>
+                <button
+                  type="button"
+                  className="icon"
+                  onClick={() => {
+                    onChange(steps.filter((s) => s !== step));
+                    document.getElementById(id)?.focus();
+                  }}
+                >
+                  <X aria-hidden="true" />
+                  <span className="visually-hidden">Quitar paso {step.text}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <input
+        id={id}
+        // The form also saves the text that was not confirmed with Enter.
+        name="step"
+        value={text}
+        maxLength={200}
+        autoComplete="off"
+        placeholder={isFull ? `Llegaste al máximo de ${MAX_ITEMS}` : 'Agregar un paso y Enter'}
+        readOnly={isFull}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={onKeyDown}
+      />
+    </div>
+  );
+}

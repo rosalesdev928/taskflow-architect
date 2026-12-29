@@ -5,11 +5,10 @@ import { ReportPanel } from '../reports/ReportPanel';
 import { ErrorNotice } from '../ui';
 import { summaryQuery } from './summary';
 
-export function Overview() {
-  const { data, error, isPending, isError, refetch } = useQuery(summaryQuery);
+export function Overview({ projectId }: { projectId: string | null }) {
+  const { data, error, isPending, isError, refetch } = useQuery(summaryQuery(projectId));
   return (
-    <section className="overview" aria-labelledby="overview-title">
-      <h2 id="overview-title">Resumen</h2>
+    <section className="overview" aria-labelledby="page-title">
       {isPending && <p role="status">Calculando tu resumen…</p>}
       {isError && (
         <ErrorNotice onRetry={() => void refetch()}>

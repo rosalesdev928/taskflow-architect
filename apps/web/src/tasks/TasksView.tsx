@@ -1,17 +1,20 @@
 import {
   DndContext,
   type DragEndEvent,
+  type DragMoveEvent,
   DragOverlay,
   MouseSensor,
+  pointerWithin,
   TouchSensor,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
 import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, CircleDashed, CirclePlay } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Task, TaskFilters, TaskStatus } from '../api';
 import { summaryQuery } from '../overview/summary';
+import { type DropPlace, findDropPlace } from './dropPlace';
 import { QuickAdd } from './QuickAdd';
 import { CardContent, type TaskActions } from './TaskCard';
 import { TaskDialog } from './TaskDialog';
@@ -48,6 +51,9 @@ const SILENT = {
   onDragCancel: () => undefined,
 };
 
+/** Where the focus goes when the card that had it is gone. */
+const PAGE_TITLE = 'page-title';
+
 interface TasksViewProps {
   view: 'board' | 'list' | 'none';
   filters: Omit<TaskFilters, 'status'>;
@@ -59,9 +65,9 @@ export function TasksView({ view, filters, creating, onCreatingEnd }: TasksViewP
   const [status, setStatus] = useState<TaskStatus | null>(null);
   const [opened, setOpened] = useState<Task | null>(null);
   const [dragged, setDragged] = useState<Task | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const [dropPlace, setDropPlace] = useState<DropPlace | null>(null);
   const move = useMoveTask();
-  const summary = useQuery({ ...summaryQuery, enabled: view === 'board' });
+  const summary = useQuery({ ...summaryQuery(filters.projectId), enabled: view === 'board' });
   const isFiltered = Boolean(filters.search || filters.priority);
   const sensors = useSensors(
     // A click still opens the card, and a swipe still scrolls the page.
@@ -72,39 +78,57 @@ export function TasksView({ view, filters, creating, onCreatingEnd }: TasksViewP
   const actions: TaskActions = {
     open: setOpened,
     move,
-    refocus: (taskId) => (document.getElementById(`task-${taskId}`) ?? heading.current)?.focus(),
+    refocus: (taskId) =>
+      document
+        .getElementById(document.getElementById(`task-${taskId}`) ? `task-${taskId}` : PAGE_TITLE)
+        ?.focus(),
   };
 
-  function onDragEnd({ active, over }: DragEndEvent) {
-    setDragged(null);
+  function placeOf({ active, over }: DragMoveEvent | DragEndEvent): DropPlace | null {
+    const card = active.rect.current.translated;
+    if (!over || !card) return null;
     const task = active.data.current?.task as Task;
-    if (over && over.id !== task.status) move(task, over.id as TaskStatus);
+    return findDropPlace(task, over.id as TaskStatus, card.top + card.height / 2);
+  }
+
+  function onDragMove(event: DragMoveEvent) {
+    const next = placeOf(event);
+    // The same object while nothing changes, so the board is not drawn again at every pixel.
+    setDropPlace((last) =>
+      last?.status === next?.status && last?.afterId === next?.afterId ? last : next,
+    );
+  }
+
+  function onDragEnd(event: DragEndEvent) {
+    const place = placeOf(event);
+    if (place) move(event.active.data.current?.task as Task, place.status, place.afterId);
+    stopDragging();
+  }
+
+  function stopDragging() {
+    setDragged(null);
+    setDropPlace(null);
   }
 
   return (
     <>
       {view !== 'none' && (
-        <section className="tasks" aria-labelledby="tasks-title">
-          <div className="tasks-heading">
-            <h2 id="tasks-title" ref={heading} tabIndex={-1}>
-              Tus tareas
-            </h2>
-            {view === 'list' && (
-              // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls.
-              <div className="segmented" role="group" aria-label="Filtrar por estado">
-                {FILTERS.map((filter) => (
-                  <button
-                    key={filter.title}
-                    type="button"
-                    aria-pressed={status === filter.status}
-                    onClick={() => setStatus(filter.status)}
-                  >
-                    {filter.title}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+        <section className="tasks" aria-labelledby={PAGE_TITLE}>
+          {view === 'list' && (
+            // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls.
+            <div className="segmented" role="group" aria-label="Filtrar por estado">
+              {FILTERS.map((filter) => (
+                <button
+                  key={filter.title}
+                  type="button"
+                  aria-pressed={status === filter.status}
+                  onClick={() => setStatus(filter.status)}
+                >
+                  {filter.title}
+                </button>
+              ))}
+            </div>
+          )}
           {view === 'list' ? (
             <TaskList
               key={status}
@@ -119,9 +143,11 @@ export function TasksView({ view, filters, creating, onCreatingEnd }: TasksViewP
           ) : (
             <DndContext
               sensors={sensors}
+              collisionDetection={pointerWithin}
               accessibility={{ announcements: SILENT }}
               onDragStart={({ active }) => setDragged(active.data.current?.task as Task)}
-              onDragCancel={() => setDragged(null)}
+              onDragMove={onDragMove}
+              onDragCancel={stopDragging}
               onDragEnd={onDragEnd}
             >
               <div className="board">
@@ -131,9 +157,10 @@ export function TasksView({ view, filters, creating, onCreatingEnd }: TasksViewP
                     {...column}
                     filters={filters}
                     actions={actions}
+                    dropPlace={dropPlace?.status === column.status ? dropPlace : null}
                     total={isFiltered ? undefined : summary.data?.byStatus[column.status]}
                   >
-                    {column.status === 'pending' && <QuickAdd />}
+                    {column.status === 'pending' && <QuickAdd projectId={filters.projectId} />}
                   </TaskColumn>
                 ))}
               </div>
@@ -144,6 +171,7 @@ export function TasksView({ view, filters, creating, onCreatingEnd }: TasksViewP
                       task={{ ...dragged, id: 'dragged' }}
                       actions={actions}
                       isRow={false}
+                      showProject={!filters.projectId}
                     />
                   </div>
                 )}
@@ -152,7 +180,7 @@ export function TasksView({ view, filters, creating, onCreatingEnd }: TasksViewP
           )}
         </section>
       )}
-      {creating && <TaskDialog task={null} onClose={onCreatingEnd} />}
+      {creating && <TaskDialog task={null} projectId={filters.projectId} onClose={onCreatingEnd} />}
       {opened && (
         <TaskDialog
           key={opened.id}

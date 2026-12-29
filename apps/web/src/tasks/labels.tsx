@@ -1,6 +1,7 @@
-import { CalendarDays, ChevronsDown, ChevronsUp, Equal } from 'lucide-react';
+import { CalendarDays, ChevronsDown, ChevronsUp, ListChecks } from 'lucide-react';
 import type { Task, TaskPriority, TaskStatus } from '../api';
 import { describeDueDate } from '../format';
+import { useProjects } from '../projects/useProjects';
 
 export const STATUS_LABELS: Record<TaskStatus, string> = {
   pending: 'Pendiente',
@@ -16,14 +17,15 @@ export const PRIORITIES: { id: TaskPriority; label: string }[] = [
 
 const PRIORITY_MARKS = {
   high: { label: 'Alta', Icon: ChevronsUp },
-  medium: { label: 'Media', Icon: Equal },
   low: { label: 'Baja', Icon: ChevronsDown },
 };
 
 export function PriorityMark({ priority }: { priority: TaskPriority }) {
+  // The usual one says nothing, so it would only be noise.
+  if (priority === 'medium') return null;
   const { label, Icon } = PRIORITY_MARKS[priority];
   return (
-    <span className={`mark priority-${priority}`}>
+    <span className={`mark priority priority-${priority}`}>
       <Icon aria-hidden="true" />
       <span className="visually-hidden">Prioridad </span>
       {label}
@@ -35,9 +37,36 @@ export function DueMark({ task: { dueDate, status } }: { task: Task }) {
   if (!dueDate) return null;
   const { text, state } = describeDueDate(dueDate, status === 'completed');
   return (
-    <span className={`mark due-${state}`}>
+    <span className={`mark due due-${state}`}>
       <CalendarDays aria-hidden="true" />
       <time dateTime={dueDate}>{text}</time>
+    </span>
+  );
+}
+
+export function StepsMark({ steps }: { steps: Task['checklist'] }) {
+  if (steps.length === 0) return null;
+  const done = steps.filter((step) => step.done).length;
+  return (
+    <span
+      className={`mark steps-mark${done === steps.length ? ' steps-done' : ''}`}
+      title="Pasos completados"
+    >
+      <ListChecks aria-hidden="true" />
+      <span className="visually-hidden">Pasos completados: </span>
+      {done}/{steps.length}
+    </span>
+  );
+}
+
+export function ProjectMark({ id }: { id: string | null }) {
+  const project = useProjects().data?.find((candidate) => candidate.id === id);
+  if (!project) return null;
+  return (
+    <span className="mark project-mark">
+      <i className={`dot dot-${project.color}`} />
+      <span className="visually-hidden">Proyecto </span>
+      {project.name}
     </span>
   );
 }
