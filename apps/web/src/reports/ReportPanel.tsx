@@ -52,7 +52,7 @@ export function ReportPanel() {
 
   return (
     <section className="panel report" aria-labelledby="report-title" aria-busy={waiting}>
-      <h2 id="report-title">Reporte de avance</h2>
+      <h3 id="report-title">Reporte de avance</h3>
       <p className="meta">Resume tus tareas y cuánto tardas en completarlas.</p>
       <button
         type="button"

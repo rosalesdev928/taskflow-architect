@@ -27,7 +27,7 @@ test('registers and logs in', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Crea una' }));
   await fillIn('ana@example.com', 'correct horse', 'Crear cuenta');
 
-  await screen.findByText('Aún no tienes tareas. Crea la primera.');
+  await screen.findByRole('heading', { name: 'Tus tareas' });
   expect(api.to('POST /auth/login')[0]?.body).toEqual({
     email: 'ana@example.com',
     password: 'correct horse',
@@ -118,7 +118,7 @@ test('the next user never sees the tasks of the previous one', async () => {
   api.on('GET /tasks', () => json({ items: [task({ title: 'Secreto' })], nextCursor: null }));
   api.on('POST /auth/logout', () => new Response(null, { status: 204 }));
   api.on('POST /auth/login', () => json(session('luis')));
-  await openApp();
+  await openApp('#lista');
   await screen.findByText('Secreto');
 
   await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
@@ -135,7 +135,7 @@ test('can show the password', async () => {
   const password = await screen.findByLabelText('Contraseña');
   expect(password.getAttribute('type')).toBe('password');
 
-  await userEvent.click(screen.getByRole('button', { name: 'Mostrar' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
 
   expect(password.getAttribute('type')).toBe('text');
 });

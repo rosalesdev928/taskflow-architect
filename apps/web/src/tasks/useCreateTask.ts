@@ -1,0 +1,37 @@
+import { useMutation } from '@tanstack/react-query';
+import { useRef } from 'react';
+import { createTask, type TaskContent } from '../api';
+import { hasStatus } from '../http';
+import { useNotify } from '../notify';
+import { useTaskCache } from './useTaskCache';
+
+export function useCreateTask(onCreated: () => void) {
+  const cache = useTaskCache();
+  const notify = useNotify();
+  const submission = useRef<{ content: string; key: string } | null>(null);
+
+  /** Sending the same content again keeps its key: if the first try did arrive, no copy is made. */
+  function keyFor(task: Partial<TaskContent>): string {
+    const content = JSON.stringify(task);
+    if (submission.current?.content !== content) {
+      submission.current = { content, key: crypto.randomUUID() };
+    }
+    return submission.current.key;
+  }
+
+  return useMutation({
+    mutationFn: (content: Pick<TaskContent, 'title'> & Partial<TaskContent>) =>
+      createTask(content, keyFor(content)),
+    onSuccess: (task) => {
+      submission.current = null;
+      cache.replace(task);
+      notify(`Creaste «${task.title}».`);
+      onCreated();
+      void cache.refresh();
+    },
+    onError: (error) => {
+      // The API holds this key for other content, so it can never succeed.
+      if (hasStatus(error, 422)) submission.current = null;
+    },
+  });
+}

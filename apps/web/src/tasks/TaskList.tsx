@@ -1,28 +1,32 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
-import { listTasks, type Task, type TaskStatus } from '../api';
+import { useDroppable } from '@dnd-kit/core';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
+import { type ReactNode, useEffect, useRef } from 'react';
+import { listTasks, type TaskFilters, type TaskStatus } from '../api';
 import { describeError } from '../format';
 import { ErrorNotice } from '../ui';
-import { TaskItem } from './TaskItem';
-import { TASKS_KEY } from './useTaskCache';
+import { type TaskActions, TaskCard } from './TaskCard';
+import { listKey } from './useTaskCache';
 
 interface TaskListProps {
-  status: TaskStatus | null;
+  filters: TaskFilters;
   empty: string;
-  /** Gives the list a title and a count, as a column of the board. */
-  column?: string;
-  announce: (message: string) => void;
-  onEdit: (task: Task) => void;
-  focusFallback: (taskId: string) => void;
+  actions: TaskActions;
+  isRow?: boolean;
 }
 
-export function TaskList({ status, empty, column, ...actions }: TaskListProps) {
-  const list = useInfiniteQuery({
-    queryKey: [TASKS_KEY, status],
-    queryFn: ({ pageParam, signal }) => listTasks(status, pageParam, signal),
+function useTaskList(filters: TaskFilters) {
+  return useInfiniteQuery({
+    queryKey: listKey(filters),
+    queryFn: ({ pageParam, signal }) => listTasks(filters, pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
+    // While searching, the previous results stay instead of flashing.
+    placeholderData: keepPreviousData,
   });
+}
+
+export function TaskList({ filters, empty, actions, isRow = true }: TaskListProps) {
+  const list = useTaskList(filters);
   const tasks = list.data?.pages.flatMap((page) => page.items) ?? [];
 
   // After loading more, continue reading from the first new task.
@@ -40,12 +44,14 @@ export function TaskList({ status, empty, column, ...actions }: TaskListProps) {
     void list.fetchNextPage();
   }
 
-  const content = (
+  return (
     <>
       {list.isPending && (
-        <p className="meta" role="status">
-          Cargando tareas…
-        </p>
+        <div className="skeletons" role="status">
+          <span className="visually-hidden">Cargando tareas…</span>
+          <i />
+          <i />
+        </div>
       )}
       {list.isError && !list.isFetchNextPageError && (
         <ErrorNotice onRetry={() => void list.refetch()}>
@@ -53,11 +59,15 @@ export function TaskList({ status, empty, column, ...actions }: TaskListProps) {
           {describeError(list.error)}
         </ErrorNotice>
       )}
-      {list.isSuccess && tasks.length === 0 && <p className="empty">{empty}</p>}
+      {list.isSuccess && tasks.length === 0 && (
+        <p className="empty">
+          {filters.search || filters.priority ? 'Ninguna tarea coincide con tu búsqueda.' : empty}
+        </p>
+      )}
       {tasks.length > 0 && (
-        <ul className="task-list">
+        <ul className={isRow ? 'cards rows' : 'cards'}>
           {tasks.map((task) => (
-            <TaskItem key={task.id} task={task} inColumn={column !== undefined} {...actions} />
+            <TaskCard key={task.id} task={task} actions={actions} isRow={isRow} />
           ))}
         </ul>
       )}
@@ -79,24 +89,32 @@ export function TaskList({ status, empty, column, ...actions }: TaskListProps) {
       )}
     </>
   );
+}
 
-  if (column === undefined) return content;
+interface TaskColumnProps extends Omit<TaskListProps, 'isRow'> {
+  status: TaskStatus;
+  title: string;
+  icon: ReactNode;
+  /** How many tasks there are, including those not loaded yet. */
+  total: number | undefined;
+  children?: ReactNode;
+}
+
+export function TaskColumn({ status, title, icon, total, children, ...list }: TaskColumnProps) {
+  const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
     <section
-      className={`column column-${status}`}
+      ref={setNodeRef}
+      className={`column column-${status}${isOver ? ' column-over' : ''}`}
       aria-labelledby={`column-${status}`}
-      aria-busy={list.isFetching}
     >
       <div className="column-heading">
-        <h3 id={`column-${status}`}>{column}</h3>
-        {list.data && (
-          <span className="count">
-            {tasks.length}
-            {list.hasNextPage && '+'}
-          </span>
-        )}
+        {icon}
+        <h3 id={`column-${status}`}>{title}</h3>
+        {total !== undefined && <span className="count">{total}</span>}
       </div>
-      {content}
+      {children}
+      <TaskList {...list} filters={{ ...list.filters, status }} isRow={false} />
     </section>
   );
 }

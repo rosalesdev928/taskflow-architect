@@ -1,6 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import type { Report, Task } from '../src/api';
+import type { Report, Task, TaskSummary } from '../src/api';
 
 export interface ApiCall {
   method: string;
@@ -19,6 +19,8 @@ export function fakeApi() {
   const handlers: Record<string, Handler> = {
     'POST /auth/refresh': () => json(session('ana')),
     'GET /tasks': () => json({ items: [], nextCursor: null }),
+    'GET /tasks/summary': () => json(summary()),
+    'GET /users/me': () => json({ id: 'ana', email: 'ana@example.com' }),
   };
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const { pathname, searchParams } = new URL(url, 'http://localhost');
@@ -74,10 +76,20 @@ export const task = (changes: Partial<Task> = {}): Task => ({
   title: 'Preparar informe',
   description: '',
   status: 'pending',
+  priority: 'medium',
+  dueDate: null,
+  labels: [],
   version: 1,
   createdAt: '2026-12-01T15:00:00.000Z',
   updatedAt: '2026-12-01T15:00:00.000Z',
   completedAt: null,
+  ...changes,
+});
+
+export const summary = (changes: Partial<TaskSummary> = {}): TaskSummary => ({
+  byStatus: { pending: 0, in_progress: 0, completed: 0 },
+  overdue: 0,
+  completedByDay: [],
   ...changes,
 });
 
@@ -100,7 +112,8 @@ export async function openTab() {
   return sessionModule;
 }
 
-export async function openApp() {
+export async function openApp(section = '') {
+  window.location.hash = section;
   const tab = await openTab();
   const { App } = await import('../src/App');
   render(<App />);
@@ -125,14 +138,13 @@ HTMLDialogElement.prototype.showModal = function () {
 };
 
 beforeEach(() => {
-  // One request per page of tasks. The tests of the board choose the other view.
-  localStorage.setItem('taskflow.view', 'list');
   Object.defineProperty(navigator, 'locks', { value: fakeLocks(), configurable: true });
 });
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  delete document.documentElement.dataset.theme;
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });

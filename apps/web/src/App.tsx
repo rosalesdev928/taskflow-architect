@@ -1,19 +1,23 @@
-import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { AuthScreen } from './auth/AuthScreen';
 import { describeError } from './format';
 import { ApiError, UNREACHABLE } from './http';
-import { ReportPanel } from './reports/ReportPanel';
-import { logout, restoreSession, useSession } from './session';
-import { TasksPanel } from './tasks/TasksPanel';
+import { Notifications } from './notify';
+import { restoreSession, useSession } from './session';
 import { Brand, ErrorNotice } from './ui';
+import { Workspace } from './Workspace';
 
 export function App() {
   const session = useSession();
   // The key gives each user a new cache, so nobody can see the data of the previous one.
   return (
     <DataProvider key={session.status === 'signedIn' ? session.userId : 'guest'}>
-      {session.status === 'signedIn' && <Workspace />}
+      {session.status === 'signedIn' && (
+        <Notifications>
+          <Workspace />
+        </Notifications>
+      )}
       {session.status === 'signedOut' && <AuthScreen expired={session.expired} />}
       {session.status === 'restoring' && (
         <main className="centered">
@@ -50,28 +54,3 @@ const shouldRetry = (failures: number, error: Error): boolean =>
   failures < 2 &&
   error instanceof ApiError &&
   (error.status === UNREACHABLE || error.status >= 500);
-
-function Workspace() {
-  const signOut = useMutation({ mutationFn: logout });
-  return (
-    <>
-      <header className="topbar">
-        <Brand />
-        <button
-          type="button"
-          aria-disabled={signOut.isPending}
-          onClick={() => signOut.isPending || signOut.mutate()}
-        >
-          {signOut.isPending ? 'Cerrando sesión…' : 'Cerrar sesión'}
-        </button>
-      </header>
-      <main className="workspace">
-        {signOut.isError && (
-          <ErrorNotice>No pudimos cerrar tu sesión. {describeError(signOut.error)}</ErrorNotice>
-        )}
-        <TasksPanel />
-        <ReportPanel />
-      </main>
-    </>
-  );
-}

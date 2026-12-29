@@ -36,7 +36,7 @@ type FieldProps = {
   label: string;
   hint?: string | undefined;
   error?: string | undefined;
-  /** A button placed next to the label. */
+  /** A button placed inside the control. */
   action?: ReactNode;
 } & (
   | ({ multiline: true } & ComponentProps<'textarea'>)
@@ -60,11 +60,11 @@ export function Field({ id, label, hint, error, action, ...control }: FieldProps
   }
   return (
     <div className="field">
-      <div className="field-heading">
-        <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>{label}</label>
+      <div className="control">
+        {input}
         {action}
       </div>
-      {input}
       {error ? (
         <p className="field-error" id={`${id}-error`}>
           {error}

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
 const PASSWORD = 'correct-horse-battery';
@@ -29,13 +30,16 @@ async function signUp(page: Page): Promise<string> {
 }
 
 async function createTask(page: Page, title: string): Promise<void> {
-  await page.getByLabel('Título').fill(title);
-  await page.getByRole('button', { name: 'Crear tarea' }).click();
+  await page.getByLabel('Agregar una tarea pendiente').fill(title);
+  await page.getByLabel('Agregar una tarea pendiente').press('Enter');
   await expect(task(page, title)).toBeVisible();
 }
 
 const task = (page: Page, title: string) =>
   page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title }) });
+
+const open = (page: Page, title: string) =>
+  page.getByRole('button', { name: title, exact: true }).click();
 
 const column = (page: Page, name: string) => page.getByRole('region', { name });
 
@@ -44,9 +48,12 @@ test('a user manages tasks and gets a report computed by the worker', async ({ p
   await createTask(page, 'Preparar informe');
   await createTask(page, 'Llamar al proveedor');
 
-  await task(page, 'Preparar informe').getByRole('button', { name: 'Completar' }).click();
+  await task(page, 'Preparar informe')
+    .getByRole('button', { name: /^Completar/ })
+    .click();
   await expect(column(page, 'Completadas').getByText('Preparar informe')).toBeVisible();
 
+  await page.getByRole('link', { name: 'Resumen' }).click();
   // Reports may miss the last seconds, so ask again until the numbers arrive.
   const report = page.getByRole('region', { name: 'Reporte de avance' });
   const metric = report.getByRole('definition');
@@ -60,7 +67,9 @@ test('a user manages tasks and gets a report computed by the worker', async ({ p
   await page.reload();
   await expect(report.getByText('50 % completado')).toBeVisible();
 
-  await task(page, 'Llamar al proveedor').getByRole('button', { name: 'Eliminar' }).click();
+  await page.getByRole('link', { name: 'Tablero' }).click();
+  await open(page, 'Llamar al proveedor');
+  await page.getByRole('button', { name: 'Eliminar' }).click();
   await page.getByRole('button', { name: 'Sí, eliminar' }).click();
   await expect(task(page, 'Llamar al proveedor')).toHaveCount(0);
 });
@@ -93,8 +102,10 @@ test('an edit made on an old version is not saved silently', async ({ page, cont
   const otherTab = await context.newPage();
   await otherTab.goto('/');
 
-  await task(page, 'Original').getByRole('button', { name: 'Editar' }).click();
-  await task(otherTab, 'Original').getByRole('button', { name: 'Empezar' }).click();
+  await open(page, 'Original');
+  await task(otherTab, 'Original')
+    .getByRole('button', { name: /^Empezar/ })
+    .click();
   await expect(column(otherTab, 'En progreso').getByText('Original')).toBeVisible();
 
   const form = page.getByRole('dialog', { name: 'Editar tarea' });
@@ -111,7 +122,77 @@ test('users do not see the tasks of others', async ({ page, browser }) => {
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await signUp(otherPage);
-  await expect(otherPage.getByText('No hay nada pendiente')).toBeVisible();
+  await expect(otherPage.getByText('Nada pendiente')).toBeVisible();
   await expect(task(otherPage, 'Privada')).toHaveCount(0);
   await other.close();
 });
+
+test('a task is planned in the dialog and found by its label', async ({ page }) => {
+  await signUp(page);
+  await createTask(page, 'Otra tarea');
+  await page.getByRole('button', { name: 'Nueva tarea' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nueva tarea' });
+  await dialog.getByLabel('Título').fill('Publicar la web');
+  await dialog.getByLabel('Prioridad').selectOption('high');
+  await dialog.getByLabel('Fecha límite').fill('2020-01-15');
+  await dialog.getByLabel('Etiquetas').fill('diseño');
+  await dialog.getByRole('button', { name: 'Crear tarea' }).click();
+
+  const card = task(page, 'Publicar la web');
+  await expect(card.getByText('Alta')).toBeVisible();
+  await expect(card.getByText(/^Venció el 15/)).toBeVisible();
+  await page.getByLabel('Buscar tareas').fill('DISEÑO');
+  await expect(task(page, 'Otra tarea')).toHaveCount(0);
+  await expect(card).toBeVisible();
+});
+
+test('a task is dragged to another column', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'on a phone the columns are stacked and the card has buttons');
+  await signUp(page);
+  await createTask(page, 'Arrastrada');
+  const card = await task(page, 'Arrastrada').boundingBox();
+  const target = await column(page, 'En progreso').boundingBox();
+  if (!card || !target) throw new Error('The board is not visible');
+
+  await page.mouse.move(card.x + card.width / 2, card.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + 200, { steps: 10 });
+  await page.mouse.up();
+
+  await expect(column(page, 'En progreso').getByText('Arrastrada')).toBeVisible();
+  await page.reload();
+  await expect(column(page, 'En progreso').getByText('Arrastrada')).toBeVisible();
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the screens are accessible in the ${colorScheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    const check = async (screen: string) => {
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      const summary = violations.map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.html)}`);
+      expect.soft(summary, screen).toEqual([]);
+    };
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Inicia sesión' })).toBeVisible();
+    await check('login');
+    await signUp(page);
+    await createTask(page, 'Pendiente');
+    await createTask(page, 'Terminada');
+    await task(page, 'Terminada')
+      .getByRole('button', { name: /^Completar/ })
+      .click();
+    await expect(column(page, 'Completadas').getByText('Terminada')).toBeVisible();
+    await check('board');
+    await open(page, 'Pendiente');
+    await page.getByLabel('Etiquetas').fill('diseño');
+    await page.getByLabel('Etiquetas').press('Enter');
+    await check('dialog');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await page.getByRole('link', { name: 'Lista' }).click();
+    await expect(task(page, 'Terminada')).toBeVisible();
+    await check('list');
+    await page.getByRole('link', { name: 'Resumen' }).click();
+    await expect(page.getByRole('heading', { name: /^Completadas en/ })).toBeVisible();
+    await check('overview');
+  });
+}

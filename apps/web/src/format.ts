@@ -4,6 +4,32 @@ const dateTime = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeSty
 
 export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso));
 
+const day = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short' });
+const dayAndYear = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' });
+
+// Without a time, the browser would read the day as UTC and could show the previous one.
+const parseDay = (date: string): Date => new Date(`${date}T00:00`);
+
+export const formatDay = (date: string): string => day.format(parseDay(date));
+
+/** How a due date reads today, and how much it should stand out. */
+export function describeDueDate(
+  date: string,
+  isDone: boolean,
+  now = new Date(),
+): { text: string; state: 'later' | 'soon' | 'late' } {
+  const due = parseDay(date);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // Rounded, because a day has 23 or 25 hours when the clocks change.
+  const days = Math.round((due.getTime() - today.getTime()) / 86_400_000);
+  const text = (due.getFullYear() === now.getFullYear() ? day : dayAndYear).format(due);
+  if (isDone) return { text, state: 'later' };
+  if (days < 0) return { text: `Venció el ${text}`, state: 'late' };
+  if (days === 0) return { text: 'Vence hoy', state: 'soon' };
+  if (days === 1) return { text: 'Vence mañana', state: 'soon' };
+  return { text, state: 'later' };
+}
+
 const UNITS = [
   { seconds: 86_400, one: 'día', many: 'días' },
   { seconds: 3_600, one: 'hora', many: 'horas' },

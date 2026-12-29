@@ -1,8 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
+import { CircleCheck, Eye, EyeOff } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { describeError, rejectedField } from '../format';
 import { hasStatus } from '../http';
 import { login, register } from '../session';
+import { ThemeSwitch } from '../theme';
 import { Brand, ErrorNotice, Field } from '../ui';
 
 type Mode = 'login' | 'register';
@@ -70,11 +72,10 @@ export function AuthScreen({ expired }: { expired: boolean }) {
     <main className="auth">
       <div className="auth-brand">
         <Brand />
-        <p className="auth-headline">
-          Organiza tus tareas. <span>Mide tu avance.</span>
-        </p>
+        <p className="auth-headline">Lleva cada tarea de pendiente a terminada.</p>
         <Preview />
       </div>
+      <ThemeSwitch />
       <div className="auth-access">
         <form onSubmit={onSubmit} noValidate aria-labelledby="auth-title">
           <h2 id="auth-title">{isLogin ? 'Inicia sesión' : 'Crea tu cuenta'}</h2>
@@ -100,12 +101,14 @@ export function AuthScreen({ expired }: { expired: boolean }) {
             action={
               <button
                 type="button"
-                className="link"
+                className="icon"
                 aria-controls="password"
-                aria-pressed={visible}
                 onClick={() => setVisible(!visible)}
               >
-                Mostrar
+                {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                <span className="visually-hidden">
+                  {visible ? 'Ocultar' : 'Mostrar'} contraseña
+                </span>
               </button>
             }
             autoComplete={isLogin ? 'current-password' : 'new-password'}
@@ -137,24 +140,27 @@ export function AuthScreen({ expired }: { expired: boolean }) {
   );
 }
 
-/** A picture of the board, so visitors see what they are signing in to. */
+/** One task crosses the board and ends completed: what the product does, at a glance. */
 function Preview() {
   return (
     <div className="preview" aria-hidden="true">
-      <div className="column column-pending">
+      <div className="preview-column">
         <strong>Pendientes</strong>
         <p>Revisar el contrato</p>
         <p>Llamar al proveedor</p>
       </div>
-      <div className="column column-in_progress">
+      <div className="preview-column">
         <strong>En progreso</strong>
         <p>Preparar el informe</p>
       </div>
-      <div className="column column-completed">
+      <div className="preview-column">
         <strong>Completadas</strong>
         <p>Actualizar accesos</p>
-        <p>Enviar la propuesta</p>
       </div>
+      <p className="preview-traveler">
+        <CircleCheck />
+        Enviar la propuesta
+      </p>
     </div>
   );
 }

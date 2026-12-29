@@ -1,0 +1,416 @@
+.tasks {
+  container-type: inline-size;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.tasks-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.board {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+
+.column {
+  --status: var(--link);
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--column);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+
+.column-in_progress {
+  --status: var(--warn);
+}
+
+.column-completed {
+  --status: var(--done);
+}
+
+.column-over {
+  outline-color: var(--status);
+}
+
+.column-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0 0.25rem;
+}
+
+.column-heading svg {
+  color: var(--status);
+}
+
+.count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@container (min-width: 40rem) {
+  .board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* Long enough to be an easy place to drop a card. */
+  .column {
+    align-content: start;
+    min-height: max(24rem, 100vh - 12rem);
+  }
+}
+
+.quick-add {
+  position: relative;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.quick-add input {
+  padding-right: 2.75rem;
+  border-color: transparent;
+  background: none;
+}
+
+.quick-add input:hover,
+.quick-add input:focus {
+  border-color: var(--control);
+  background: var(--surface);
+}
+
+.quick-add .icon {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+}
+
+/* Cards */
+
+.cards {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.card {
+  display: flex;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.625rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+
+.column .card {
+  cursor: grab;
+  touch-action: manipulation;
+}
+
+.card:hover {
+  border-color: var(--control);
+}
+
+.card-dragging {
+  opacity: 0.35;
+}
+
+.card-lifted {
+  box-shadow: 0 12px 28px var(--shadow);
+  cursor: grabbing;
+  rotate: 2deg;
+}
+
+.card-body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.25rem 0;
+}
+
+.card h3,
+.card h4 {
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.card-title {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: none;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.card-title:hover {
+  background: none;
+  color: var(--link);
+}
+
+.check:hover {
+  color: var(--done);
+}
+
+.check-done {
+  color: var(--done);
+}
+
+.marks,
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+
+.labels {
+  gap: 0.375rem;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.mark svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+.priority-high svg,
+.due-late {
+  color: var(--danger);
+}
+
+.priority-medium svg,
+.due-soon {
+  color: var(--warn);
+}
+
+.priority-low svg {
+  color: var(--link);
+}
+
+.due-late,
+.due-soon {
+  padding: 0.0625rem 0.4375rem;
+  border-radius: 0.375rem;
+}
+
+.due-late {
+  background: var(--danger-soft);
+}
+
+.due-soon {
+  background: var(--warn-soft);
+}
+
+.status {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--soft);
+  color: var(--link);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.status-in_progress {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.status-completed {
+  background: var(--done-soft);
+  color: var(--done);
+}
+
+.label {
+  --hue: 255;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 0.375rem;
+  background: light-dark(oklch(0.92 0.05 var(--hue)), oklch(0.36 0.08 var(--hue)));
+  color: light-dark(oklch(0.38 0.11 var(--hue)), oklch(0.93 0.05 var(--hue)));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.label-1 {
+  --hue: 305;
+}
+
+.label-2 {
+  --hue: 355;
+}
+
+.label-3 {
+  --hue: 55;
+}
+
+.label-4 {
+  --hue: 150;
+}
+
+.label-5 {
+  --hue: 200;
+}
+
+.load-more {
+  justify-self: center;
+}
+
+@container (min-width: 52rem) {
+  .rows {
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--surface);
+  }
+
+  .card-row {
+    align-items: center;
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .card-row + .card-row {
+    border-top: 1px solid var(--line);
+  }
+
+  .card-row .card-body {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .card-row .marks {
+    flex: none;
+    margin-left: auto;
+  }
+}
+
+.skeletons {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.skeletons i {
+  height: 4.75rem;
+  border-radius: 0.625rem;
+  background: var(--surface);
+  opacity: 0.6;
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletons i {
+    animation: none;
+  }
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.25;
+  }
+}
+
+/* Dialog */
+
+dialog {
+  width: min(100% - 2rem, 50rem);
+  max-height: calc(100% - 2rem);
+  padding: 1.5rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--rail);
+  color: var(--text);
+}
+
+dialog[open] {
+  display: grid;
+  gap: 1.25rem;
+}
+
+dialog::backdrop {
+  background: rgb(2 6 12 / 0.65);
+}
+
+.dialog-heading,
+.dialog-actions,
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.dialog-heading {
+  justify-content: space-between;
+}
+
+.dialog-heading h2 {
+  font-size: 1.375rem;
+}
+
+.delete,
+.confirm {
+  margin-left: auto;
+}
+
+button.delete {
+  color: var(--danger);
+}
+
+.task-form {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.task-main,
+.task-properties {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.field .labels li {
+  display: flex;
+  align-items: center;
+}
+
+.field .labels .icon {
+  min-height: 1.5rem;
+  width: 1.5rem;
+}
+
+@media (min-width: 45rem) {
+  .task-form {
+    grid-template-columns: minmax(0, 1fr) 15rem;
+    gap: 1.75rem;
+  }
+}

@@ -18,8 +18,8 @@ const polls = () => api.to('GET /reports/report-1').length;
 
 /** Opens the app and requests a report, with the clock under control. */
 async function generate() {
-  await openApp();
-  await screen.findByText('Aún no tienes tareas. Crea la primera.');
+  await openApp('#resumen');
+  await screen.findByRole('button', { name: 'Generar reporte' });
   vi.useFakeTimers();
   click('Generar reporte');
   await advance(100);
@@ -51,7 +51,7 @@ test('polls until the report is completed and shows its metrics', async () => {
 test('shows the last report again after a reload', async () => {
   api.on('GET /reports/report-1', () => json(done(45)));
   localStorage.setItem('taskflow.report.ana', 'report-1');
-  await openApp();
+  await openApp('#resumen');
 
   await screen.findByText('70 % completado');
   expect(api.to('POST /reports')).toHaveLength(0);
@@ -60,7 +60,7 @@ test('shows the last report again after a reload', async () => {
 test('forgets a remembered report that no longer exists', async () => {
   api.on('GET /reports/report-1', () => problem(404));
   localStorage.setItem('taskflow.report.ana', 'report-1');
-  await openApp();
+  await openApp('#resumen');
   await waitFor(() => expect(polls()).toBe(1));
 
   screen.getByRole('button', { name: 'Generar reporte' });

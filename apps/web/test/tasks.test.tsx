@@ -1,10 +1,22 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { fakeApi, json, networkFailure, openApp, problem, rememberUser, task } from './helpers';
+import { describeDueDate } from '../src/format';
+import {
+  fakeApi,
+  json,
+  networkFailure,
+  openApp,
+  problem,
+  rememberUser,
+  summary,
+  task,
+} from './helpers';
 
 const page = (...items: ReturnType<typeof task>[]) => json({ items, nextCursor: null });
-const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const click = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
+const quickAdd = () => screen.findByLabelText('Agregar una tarea pendiente');
+const dialog = () => within(screen.getByRole('dialog'));
 
 let api: ReturnType<typeof fakeApi>;
 beforeEach(() => {
@@ -12,282 +24,318 @@ beforeEach(() => {
   api = fakeApi();
 });
 
-test('loads more tasks with the cursor and moves the focus to the first new one', async () => {
-  api.on('GET /tasks', ({ query }) =>
-    query.get('cursor') === 'next'
-      ? page(task({ id: 'b', title: 'Segunda' }))
-      : json({ items: [task({ id: 'a', title: 'Primera' })], nextCursor: 'next' }),
-  );
-  await openApp();
-  await screen.findByText('Primera');
+describe('list', () => {
+  test('loads more tasks with the cursor and moves the focus to the first new one', async () => {
+    api.on('GET /tasks', ({ query }) =>
+      query.get('cursor') === 'next'
+        ? page(task({ id: 'b', title: 'Segunda' }))
+        : json({ items: [task({ id: 'a', title: 'Primera' })], nextCursor: 'next' }),
+    );
+    await openApp('#lista');
+    await screen.findByText('Primera');
 
-  await click('Cargar más');
+    await click('Cargar más');
 
-  const added = await screen.findByRole('heading', { name: 'Segunda' });
-  await waitFor(() => expect(document.activeElement).toBe(added));
-  screen.getByText('Primera');
-  expect(screen.queryByRole('button', { name: 'Cargar más' })).toBeNull();
-});
-
-test('a failure loading more keeps the loaded tasks and can be retried', async () => {
-  let broken = true;
-  api.on('GET /tasks', ({ query }) => {
-    if (!query.has('cursor')) return json({ items: [task()], nextCursor: 'next' });
-    return broken
-      ? problem(429, {}, { 'retry-after': '5' })
-      : page(task({ id: 'b', title: 'Segunda' }));
+    const added = await screen.findByRole('button', { name: 'Segunda' });
+    await waitFor(() => expect(document.activeElement).toBe(added));
+    screen.getByText('Primera');
+    expect(screen.queryByRole('button', { name: 'Cargar más' })).toBeNull();
   });
-  await openApp();
-  await screen.findByText('Preparar informe');
-  await click('Cargar más');
-  await screen.findByText(/No pudimos cargar más tareas.*Espera 5 segundos/);
-  screen.getByText('Preparar informe');
 
-  broken = false;
-  await click('Reintentar');
+  test('a failure loading more keeps the loaded tasks and can be retried', async () => {
+    let broken = true;
+    api.on('GET /tasks', ({ query }) => {
+      if (!query.has('cursor')) return json({ items: [task()], nextCursor: 'next' });
+      return broken
+        ? problem(429, {}, { 'retry-after': '5' })
+        : page(task({ id: 'b', title: 'Segunda' }));
+    });
+    await openApp('#lista');
+    await screen.findByText('Preparar informe');
+    await click('Cargar más');
+    await screen.findByText(/No pudimos cargar más tareas.*Espera 5 segundos/);
+    screen.getByText('Preparar informe');
 
-  await screen.findByText('Segunda');
-});
+    broken = false;
+    await click('Reintentar');
 
-test('filters by status', async () => {
-  api.on('GET /tasks', ({ query }) =>
-    query.get('status') === 'completed' ? page() : page(task()),
-  );
-  await openApp();
-  await screen.findByText('Preparar informe');
-
-  await click('Completadas');
-
-  await screen.findByText('No tienes tareas en este estado.');
-  expect(screen.queryByText('Preparar informe')).toBeNull();
-});
-
-test('a failed list can be retried', async () => {
-  api.on('GET /tasks', () => problem(400));
-  await openApp();
-  await screen.findByText(/No pudimos cargar tus tareas/);
-
-  api.on('GET /tasks', () => page(task()));
-  await click('Reintentar');
-
-  await screen.findByText('Preparar informe');
-});
-
-test('retrying a submission reuses its idempotency key; other content gets a new one', async () => {
-  api.on('POST /tasks', networkFailure);
-  await openApp();
-  const title = await screen.findByLabelText('Título');
-  await userEvent.type(title, 'Comprar pan');
-  await click('Crear tarea');
-  await screen.findByRole('alert');
-  await click('Crear tarea');
-  await waitFor(() => expect(api.to('POST /tasks')).toHaveLength(2));
-  await screen.findByRole('alert');
-
-  api.on('POST /tasks', ({ body }) => json(task(body), 201));
-  await userEvent.type(title, ' integral');
-  await click('Crear tarea');
-  await screen.findByText('Creaste «Comprar pan integral».');
-  await userEvent.type(title, 'Comprar pan integral');
-  await click('Crear tarea');
-  await waitFor(() => expect(api.to('POST /tasks')).toHaveLength(4));
-
-  const keys = api.to('POST /tasks').map(({ headers }) => headers.get('idempotency-key'));
-  expect(keys[0]).toBeTruthy();
-  expect(keys[1]).toBe(keys[0]);
-  // Changed content, and then a second task that happens to have the same content.
-  expect(new Set(keys).size).toBe(3);
-});
-
-test('after a 422 the same content is sent with a new key', async () => {
-  api.on('POST /tasks', () => problem(422));
-  await openApp();
-  await userEvent.type(await screen.findByLabelText('Título'), 'Comprar pan');
-  await click('Crear tarea');
-  await screen.findByText(/No pudimos confirmar este envío/);
-  await click('Crear tarea');
-
-  await waitFor(() => expect(api.to('POST /tasks')).toHaveLength(2));
-  const [first, second] = api.to('POST /tasks');
-  expect(second?.headers.get('idempotency-key')).not.toBe(first?.headers.get('idempotency-key'));
-});
-
-test('does not send a blank title', async () => {
-  await openApp();
-  await userEvent.type(await screen.findByLabelText('Título'), '   ');
-  await click('Crear tarea');
-
-  screen.getByText('Escribe un título de hasta 200 caracteres.');
-  expect(api.to('POST /tasks')).toHaveLength(0);
-});
-
-test.each([
-  ['pending', ['Empezar', 'Completar']],
-  ['in_progress', ['Completar', 'Volver a pendiente']],
-  ['completed', ['Reabrir']],
-] as const)('a %s task offers only the allowed changes', async (status, expected) => {
-  api.on('GET /tasks', () => page(task({ status })));
-  await openApp();
-
-  const actions = await screen.findByRole('group', { name: 'Acciones para Preparar informe' });
-
-  const names = within(actions)
-    .getAllByRole('button')
-    .map((button) => button.textContent);
-  expect(names).toEqual([...expected, 'Editar', 'Eliminar']);
-});
-
-test('changing the status sends the version and keeps the focus on the task', async () => {
-  let current = task({ version: 4 });
-  api.on('GET /tasks', () => page(current));
-  api.on('PATCH /tasks/task-1/status', ({ body }) => {
-    current = { ...current, status: body.status, version: 5 };
-    return json(current);
+    await screen.findByText('Segunda');
   });
-  await openApp();
-  await screen.findByText('Preparar informe');
 
-  await click('Empezar');
+  test('filters by status', async () => {
+    api.on('GET /tasks', ({ query }) =>
+      query.get('status') === 'completed' ? page() : page(task()),
+    );
+    await openApp('#lista');
+    await screen.findByText('Preparar informe');
 
-  await screen.findByRole('button', { name: 'Volver a pendiente' });
-  expect(api.to('PATCH /tasks/task-1/status')[0]?.body).toEqual({
-    version: 4,
-    status: 'in_progress',
+    await click('Completadas');
+
+    await screen.findByText('No tienes tareas en este estado.');
+    expect(screen.queryByText('Preparar informe')).toBeNull();
   });
-  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Preparar informe' }));
-});
 
-test('a stale status change reloads the task and explains it', async () => {
-  let current = task({ version: 1 });
-  api.on('GET /tasks', () => page(current));
-  await openApp();
-  await screen.findByText('Preparar informe');
-  current = task({ version: 2, status: 'completed' });
-  api.on('PATCH /tasks/task-1/status', () => problem(409));
-  api.on('GET /tasks/task-1', () => json(current));
+  test('a failed list can be retried', async () => {
+    api.on('GET /tasks', () => problem(400));
+    await openApp('#lista');
+    await screen.findByText(/No pudimos cargar tus tareas/);
 
-  await click('Empezar');
+    api.on('GET /tasks', () => page(task()));
+    await click('Reintentar');
 
-  await screen.findByText(/Esta tarea cambió desde otro lugar/);
-  screen.getByRole('button', { name: 'Reabrir' });
-});
-
-test('a stale edit keeps the draft, shows the current version and can then be saved', async () => {
-  let current = task();
-  api.on('GET /tasks', () => page(current));
-  api.on('GET /tasks/task-1', () => json(current));
-  api.on('PATCH /tasks/task-1', ({ body: { version, ...content } }) => {
-    if (version !== current.version) return problem(409);
-    current = { ...current, ...content, version: version + 1 };
-    return json(current);
+    await screen.findByText('Preparar informe');
   });
-  await openApp();
-  await screen.findByText('Preparar informe');
-  await click('Editar');
-  const title = screen.getByDisplayValue('Preparar informe');
-  await userEvent.clear(title);
-  await userEvent.type(title, 'Mi versión');
-  current = task({ version: 2, title: 'Otra versión' });
-  // The list learns about version 2 while the user is still editing version 1.
-  window.dispatchEvent(new Event('visibilitychange'));
-  await waitFor(() => expect(api.to('GET /tasks')).toHaveLength(2));
 
-  await click('Guardar cambios');
-  const alert = await screen.findByRole('alert');
-  within(alert).getByText('Otra versión');
-  screen.getByDisplayValue('Mi versión');
-  await click('Guardar cambios');
+  test('searches once the user stops typing, and filters by priority', async () => {
+    api.on('GET /tasks', ({ query }) => (query.has('search') ? page() : page(task())));
+    await openApp('#lista');
+    await screen.findByText('Preparar informe');
 
-  await screen.findByRole('heading', { name: 'Mi versión' });
-  expect(api.to('PATCH /tasks/task-1').map(({ body }) => body.version)).toEqual([1, 2]);
-});
+    await userEvent.type(screen.getByLabelText('Buscar tareas'), 'web');
+    await screen.findByText('Ninguna tarea coincide con tu búsqueda.');
+    await userEvent.selectOptions(screen.getByLabelText('Filtrar por prioridad'), 'high');
 
-test('deletes only after a confirmation and does not lose the focus', async () => {
-  let items = [task()];
-  api.on('GET /tasks', () => page(...items));
-  api.on('DELETE /tasks/task-1', () => {
-    items = [];
-    return new Response(null, { status: 204 });
+    await waitFor(() => expect(api.to('GET /tasks')).toHaveLength(3));
+    const last = api.to('GET /tasks')[2]?.query;
+    expect([last?.get('search'), last?.get('priority')]).toEqual(['web', 'high']);
   });
-  await openApp();
-  await screen.findByText('Preparar informe');
-
-  await click('Eliminar');
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' }));
-  expect(api.to('DELETE /tasks/task-1')).toHaveLength(0);
-  await click('Sí, eliminar');
-
-  await screen.findByText('Eliminaste «Preparar informe».');
-  await waitFor(() =>
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tus tareas' })),
-  );
 });
 
-test('explains that a task was already deleted elsewhere', async () => {
-  let items = [task()];
-  api.on('GET /tasks', () => page(...items));
-  api.on('PATCH /tasks/task-1/status', () => problem(404));
-  await openApp();
-  await screen.findByText('Preparar informe');
-  items = [];
+describe('creating', () => {
+  test('retrying a submission reuses its idempotency key; other content gets a new one', async () => {
+    api.on('POST /tasks', networkFailure);
+    await openApp();
+    const title = await quickAdd();
+    await userEvent.type(title, 'Comprar pan{Enter}');
+    await screen.findByRole('alert');
+    await userEvent.type(title, '{Enter}');
+    await waitFor(() => expect(api.to('POST /tasks')).toHaveLength(2));
+    await screen.findByRole('alert');
 
-  await click('Completar');
+    api.on('POST /tasks', ({ body }) => json(task(body), 201));
+    await userEvent.type(title, ' integral{Enter}');
+    await screen.findByText('Creaste «Comprar pan integral».');
+    await userEvent.type(title, 'Comprar pan integral{Enter}');
+    await waitFor(() => expect(api.to('POST /tasks')).toHaveLength(4));
 
-  await screen.findByText('«Preparar informe» ya no existe.');
-  await screen.findByText('Aún no tienes tareas. Crea la primera.');
+    const keys = api.to('POST /tasks').map(({ headers }) => headers.get('idempotency-key'));
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    // Changed content, and then a second task that happens to have the same content.
+    expect(new Set(keys).size).toBe(3);
+  });
+
+  test('after a 422 the same content is sent with a new key', async () => {
+    api.on('POST /tasks', () => problem(422));
+    await openApp();
+    const title = await quickAdd();
+    await userEvent.type(title, 'Comprar pan{Enter}');
+    await screen.findByText(/No pudimos confirmar este envío/);
+    await userEvent.type(title, '{Enter}');
+
+    await waitFor(() => expect(api.to('POST /tasks')).toHaveLength(2));
+    const [first, second] = api.to('POST /tasks');
+    expect(second?.headers.get('idempotency-key')).not.toBe(first?.headers.get('idempotency-key'));
+  });
+
+  test('the dialog sends every field and requires a title', async () => {
+    api.on('POST /tasks', ({ body }) => json(task(body), 201));
+    await openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Nueva tarea' }));
+    await userEvent.click(dialog().getByRole('button', { name: 'Crear tarea' }));
+    dialog().getByText('Escribe un título de hasta 200 caracteres.');
+    expect(api.to('POST /tasks')).toHaveLength(0);
+
+    await userEvent.type(dialog().getByLabelText('Título'), 'Publicar la web');
+    await userEvent.selectOptions(dialog().getByLabelText('Prioridad'), 'high');
+    await userEvent.type(dialog().getByLabelText('Fecha límite'), '2027-01-15');
+    // The second one is not confirmed with Enter, and must not be lost.
+    await userEvent.type(dialog().getByLabelText('Etiquetas'), 'web{Enter}WEB{Enter}diseño');
+    await userEvent.click(dialog().getByRole('button', { name: 'Crear tarea' }));
+
+    await screen.findByText('Creaste «Publicar la web».');
+    expect(api.to('POST /tasks')[0]?.body).toEqual({
+      title: 'Publicar la web',
+      description: '',
+      priority: 'high',
+      dueDate: '2027-01-15',
+      labels: ['web', 'diseño'],
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
 
 describe('board', () => {
   let current = task();
   beforeEach(() => {
-    localStorage.removeItem('taskflow.view');
     current = task();
     api.on('GET /tasks', ({ query }) =>
       query.get('status') === current.status ? page(current) : page(),
     );
+    api.on('GET /tasks/task-1', () => json(current));
     api.on('PATCH /tasks/task-1/status', ({ body }) => {
+      if (body.version !== current.version) return problem(409);
       current = { ...current, status: body.status, version: current.version + 1 };
+      return json(current);
+    });
+    api.on('PATCH /tasks/task-1', ({ body: { version, ...content } }) => {
+      if (version !== current.version) return problem(409);
+      current = { ...current, ...content, version: version + 1 };
       return json(current);
     });
   });
   const column = (name: string) => within(screen.getByRole('region', { name }));
+  const open = async () => {
+    await openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Preparar informe' }));
+  };
 
   test('moves a task to its new column and keeps the focus on it', async () => {
     await openApp();
     await column('Pendientes').findByText('Preparar informe');
 
-    await click('Empezar');
+    await click('Empezar «Preparar informe»');
 
-    const moved = await column('En progreso').findByRole('heading', { name: 'Preparar informe' });
+    const moved = await column('En progreso').findByRole('button', { name: 'Preparar informe' });
     expect(column('Pendientes').queryByText('Preparar informe')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(moved));
+    await screen.findByText('«Preparar informe» pasó a en progreso.');
+    expect(api.to('PATCH /tasks/task-1/status')[0]?.body).toEqual({
+      version: 1,
+      status: 'in_progress',
+    });
   });
 
-  test('keeps the draft when the task was moved to another column', async () => {
+  test('puts the task back if it could not be moved', async () => {
+    api.on('PATCH /tasks/task-1/status', networkFailure);
     await openApp();
     await column('Pendientes').findByText('Preparar informe');
-    await click('Editar');
-    const title = screen.getByDisplayValue('Preparar informe');
-    await userEvent.type(title, ' anual');
-    current = { ...current, status: 'in_progress', version: 2 };
-    api.on('GET /tasks/task-1', () => json(current));
-    api.on('PATCH /tasks/task-1', () => problem(409));
 
+    await click('Completar «Preparar informe»');
+
+    await screen.findByText(/No pudimos mover «Preparar informe»/);
+    await column('Pendientes').findByText('Preparar informe');
+    expect(column('Completadas').queryByText('Preparar informe')).toBeNull();
+  });
+
+  test('a stale move shows where the task is now and explains it', async () => {
+    await openApp();
+    await column('Pendientes').findByText('Preparar informe');
+    current = task({ version: 2, status: 'completed' });
+
+    await click('Empezar «Preparar informe»');
+
+    await screen.findByText(/cambió desde otro lugar/);
+    await column('Completadas').findByText('Preparar informe');
+  });
+
+  test('explains that a task was already deleted elsewhere', async () => {
+    await openApp();
+    await column('Pendientes').findByText('Preparar informe');
+    api.on('PATCH /tasks/task-1/status', () => problem(404));
+    api.on('GET /tasks', () => page());
+
+    await click('Completar «Preparar informe»');
+
+    await screen.findByText('«Preparar informe» ya no existe.');
+    await waitFor(() => expect(screen.queryByText('Preparar informe')).toBeNull());
+  });
+
+  test('saves the content and the status, each with the right version', async () => {
+    await open();
+    await userEvent.type(dialog().getByLabelText('Título'), ' anual');
+    await userEvent.selectOptions(dialog().getByLabelText('Estado'), 'completed');
     await click('Guardar cambios');
 
-    await column('En progreso').findByText('Preparar informe');
-    await screen.findByText(/Esta tarea cambió desde otro lugar/);
-    screen.getByDisplayValue('Preparar informe anual');
+    await column('Completadas').findByText('Preparar informe anual');
+    expect(api.to('PATCH /tasks/task-1')[0]?.body.version).toBe(1);
+    expect(api.to('PATCH /tasks/task-1/status')[0]?.body.version).toBe(2);
+    await waitFor(() => expect(document.activeElement?.id).toBe('task-task-1'));
   });
 
-  test('remembers the chosen view', async () => {
-    await openApp();
-    await column('Pendientes').findByText('Preparar informe');
+  test('a stale edit keeps the draft, shows the current version and can then be saved', async () => {
+    await open();
+    const title = dialog().getByLabelText('Título');
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Mi versión');
+    // Another tab renames the task and moves it to another column.
+    current = task({ version: 3, title: 'Otra versión', status: 'in_progress' });
 
-    await click('Lista');
+    await click('Guardar cambios');
+    const alert = await dialog().findByRole('alert');
+    within(alert).getByText('Otra versión');
+    await column('En progreso').findByText('Otra versión');
+    dialog().getByDisplayValue('Mi versión');
+    await click('Guardar cambios');
 
-    expect(screen.queryByRole('region', { name: 'Pendientes' })).toBeNull();
-    screen.getByRole('group', { name: 'Filtrar por estado' });
-    expect(localStorage.getItem('taskflow.view')).toBe('list');
+    // The status set in the other tab stays.
+    await column('En progreso').findByText('Mi versión');
+    expect(api.to('PATCH /tasks/task-1').map(({ body }) => body.version)).toEqual([1, 3]);
+    expect(api.to('PATCH /tasks/task-1/status')).toHaveLength(0);
   });
+
+  test('deletes only after a confirmation and does not lose the focus', async () => {
+    api.on('DELETE /tasks/task-1', () => {
+      api.on('GET /tasks', () => page());
+      return new Response(null, { status: 204 });
+    });
+    await open();
+
+    await click('Eliminar');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(api.to('DELETE /tasks/task-1')).toHaveLength(0);
+    await click('Sí, eliminar');
+
+    await screen.findByText('Eliminaste «Preparar informe».');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tus tareas' })),
+    );
+  });
+});
+
+test('the overview shows the totals and the days with completed tasks', async () => {
+  api.on('GET /tasks/summary', () =>
+    json(
+      summary({
+        byStatus: { pending: 4, in_progress: 2, completed: 9 },
+        overdue: 3,
+        completedByDay: [
+          { date: '2026-12-28', count: 1 },
+          { date: '2026-12-29', count: 8 },
+        ],
+      }),
+    ),
+  );
+  await openApp('#resumen');
+
+  const totals = await screen.findAllByRole('definition');
+  expect(totals.map((total) => total.textContent)).toEqual(['4', '2', '9', '3']);
+  const rows = within(screen.getByRole('table')).getAllByRole('row');
+  expect(rows.map((row) => row.textContent)).toEqual([
+    expect.stringMatching(/28.*1$/),
+    expect.stringMatching(/29.*8$/),
+  ]);
+});
+
+test('the chosen theme is applied and remembered', async () => {
+  await openApp();
+  await userEvent.click(await screen.findByRole('button', { name: 'Oscuro' }));
+  expect(document.documentElement.dataset.theme).toBe('dark');
+  expect(localStorage.getItem('taskflow.theme')).toBe('dark');
+
+  await click('Como el sistema');
+  expect(document.documentElement.dataset.theme).toBeUndefined();
+  expect(localStorage.getItem('taskflow.theme')).toBeNull();
+});
+
+test.each([
+  ['2026-12-28', false, 'late', /^Venció el 28/],
+  ['2026-12-28', true, 'later', /^28/],
+  ['2026-12-29', false, 'soon', /^Vence hoy$/],
+  ['2026-12-30', false, 'soon', /^Vence mañana$/],
+  ['2027-01-05', false, 'later', /2027/],
+])('a due date of %s (completed: %s) is %s', (date, isDone, state, text) => {
+  const due = describeDueDate(date, isDone, new Date(2026, 11, 29, 23, 59));
+  expect(due.state).toBe(state);
+  expect(due.text).toMatch(text);
 });

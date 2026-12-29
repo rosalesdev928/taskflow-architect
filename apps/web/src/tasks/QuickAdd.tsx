@@ -1,0 +1,37 @@
+import { Plus } from 'lucide-react';
+import { type FormEvent, useRef } from 'react';
+import { ErrorNotice } from '../ui';
+import { describeCreateError } from './TaskDialog';
+import { useCreateTask } from './useCreateTask';
+
+/** Several tasks in a row: type, Enter, type. */
+export function QuickAdd() {
+  const input = useRef<HTMLInputElement>(null);
+  const create = useCreateTask(() => {
+    if (input.current) input.current.value = '';
+  });
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const title = input.current?.value.trim();
+    if (title && !create.isPending) create.mutate({ title });
+  }
+
+  return (
+    <form className="quick-add" onSubmit={submit}>
+      <input
+        ref={input}
+        aria-label="Agregar una tarea pendiente"
+        placeholder="Agregar una tarea"
+        maxLength={200}
+        autoComplete="off"
+        readOnly={create.isPending}
+      />
+      <button type="submit" className="icon">
+        <Plus aria-hidden="true" />
+        <span className="visually-hidden">Agregar</span>
+      </button>
+      {create.isError && <ErrorNotice>{describeCreateError(create.error)}</ErrorNotice>}
+    </form>
+  );
+}

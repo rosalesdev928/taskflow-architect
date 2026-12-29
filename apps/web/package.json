@@ -21,9 +21,11 @@
     "vite": "8.4.6"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
     "@fontsource-variable/inter-tight": "^6.0.1",
     "@fontsource-variable/space-grotesk": "^6.0.1",
     "@tanstack/react-query": "5.109.0",
+    "lucide-react": "^1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }
