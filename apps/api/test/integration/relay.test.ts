@@ -2,6 +2,8 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { trace } from '@opentelemetry/api';
+import { NodeSDK } from '@opentelemetry/sdk-node';
 import amqp, { type Channel, type ChannelModel } from 'amqplib';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -87,11 +89,44 @@ const drainAll = async (ids: string[], through = publisher) => {
   while ((await unpublished(ids)) > 0) await queue.drain(10, (events) => through.publish(events));
 };
 
+const discardSpans = {
+  onStart: () => undefined,
+  onEnd: () => undefined,
+  forceFlush: async () => undefined,
+  shutdown: async () => undefined,
+};
+
 describe('outbox relay', () => {
   it('delivers every event once and in order', async () => {
     const ids = await append(25);
     await drainAll(ids);
     expect(await received(ids)).toEqual(ids);
+  });
+
+  it('continues the trace of the request in the message', async () => {
+    const telemetry = new NodeSDK({
+      spanProcessors: [discardSpans],
+      metricReaders: [],
+      logRecordProcessors: [],
+      instrumentations: [],
+    });
+    telemetry.start();
+    try {
+      const [ids, traceId] = await trace
+        .getTracer('test')
+        .startActiveSpan('request', async (span) => {
+          const appended = await append(1);
+          span.end();
+          return [appended, span.spanContext().traceId] as const;
+        });
+      await drainAll(ids);
+      const message = await channel.get(QUEUE, { noAck: true });
+      if (!message) throw new Error('The queue is empty');
+      expect(JSON.parse(String(message.content)).data.reportId).toBe(ids[0]);
+      expect(message.properties.headers?.traceparent).toContain(traceId);
+    } finally {
+      await telemetry.shutdown();
+    }
   });
 
   it('splits the work between simultaneous relays without losing or repeating', async () => {
