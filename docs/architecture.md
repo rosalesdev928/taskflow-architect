@@ -19,7 +19,7 @@ El contenedor `web` está en una red donde solo alcanza a la API, no a las bases
 
 ## Capas de la API
 
-Cada módulo (`auth`, `tasks`, `projects`, `reports`) separa lo que decide de lo que conecta. `outbox` no tiene `http`, porque nadie lo llama desde fuera.
+Cada módulo separa lo que decide de lo que conecta, y tiene solo las capas que necesita: `tasks` y `projects` tienen las cuatro; `auth` y `reports` no tienen `domain`; `outbox` tampoco tiene `http`, porque nadie lo llama desde fuera.
 
 ```mermaid
 flowchart LR
@@ -37,7 +37,7 @@ Los archivos `*.module.ts` son el único lugar donde se unen las piezas. Una reg
 
 ## Patrones
 
-**Puertos y adaptadores.** El dominio no importa NestJS ni SQL. Cambiar RabbitMQ por otra cola afecta a un archivo, [`amqp-event-publisher.ts`](../apps/api/src/outbox/infrastructure/amqp-event-publisher.ts), y a su equivalente en el worker.
+**Puertos y adaptadores.** El dominio no importa NestJS ni SQL. Cambiar RabbitMQ por otra cola no toca ninguna regla de negocio: en el relay se reemplaza [`amqp-event-publisher.ts`](../apps/api/src/outbox/infrastructure/amqp-event-publisher.ts) y su configuración; en el worker, los archivos que reciben y publican mensajes.
 
 **Repository.** Los casos de uso piden tareas sin saber de dónde salen, así que se prueban con una versión en memoria.
 

@@ -55,6 +55,10 @@ curl -s $API/reports/$REPORT -H "$AUTH" | jq .metrics
 
 El último comando muestra algo como `{"pending": 0, "completed": 1, "avgResolutionSeconds": 0.41}`.
 
+## Cuentas
+
+El correo no distingue mayúsculas. La contraseña tiene entre 10 y 128 caracteres.
+
 ## Crear y editar
 
 | Campo | Regla |
@@ -68,6 +72,8 @@ El último comando muestra algo como `{"pending": 0, "completed": 1, "avgResolut
 | `projectId` | Un proyecto propio, o `null` |
 
 Un campo desconocido se rechaza con `400`. Una tarea puede pasar de cualquier estado a otro distinto.
+
+Para mover una tarea, `PATCH /tasks/:id/place` recibe `version`, `status` y `afterId`: la tarea que queda justo encima, o `null` para ponerla primera.
 
 ## Reglas comunes
 
@@ -104,11 +110,12 @@ Todos tienen el mismo formato (RFC 9457, `application/problem+json`):
 | `401` | Falta el token, venció o la contraseña es incorrecta |
 | `403` | La solicitud viene de un sitio no permitido |
 | `404` | No existe o es de otro usuario |
-| `409` | Versión desactualizada, correo ya registrado o límite de proyectos |
+| `409` | La solicitud choca con el estado actual: versión desactualizada, la tarea ya tiene ese estado, la tarea de encima ya no está, correo registrado, límite de proyectos o sesión recién renovada |
 | `413` | El contenido supera 64 KB |
 | `422` | Clave de idempotencia usada con otro contenido |
 | `429` | Demasiadas solicitudes; `Retry-After` dice cuántos segundos esperar |
-| `503` | La base de datos no responde |
+| `500` | Error inesperado; también si la base de datos no responde |
+| `502`, `503`, `504` | Nginx no logra comunicarse con la API. `/health/ready` también responde `503` sin base de datos |
 
 ## Límites de uso
 

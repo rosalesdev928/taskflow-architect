@@ -19,7 +19,7 @@ The `web` container is in a network where it only reaches the API, not the datab
 
 ## Layers of the API
 
-Each module (`auth`, `tasks`, `projects`, `reports`) separates what decides from what connects. `outbox` has no `http`, because nobody calls it from outside.
+Each module separates what decides from what connects, and has only the layers it needs: `tasks` and `projects` have all four; `auth` and `reports` have no `domain`; `outbox` has no `http` either, because nobody calls it from outside.
 
 ```mermaid
 flowchart LR
@@ -37,7 +37,7 @@ The `*.module.ts` files are the only place where the pieces are joined. A lint r
 
 ## Patterns
 
-**Ports and adapters.** The domain imports neither NestJS nor SQL. Replacing RabbitMQ with another queue affects one file, [`amqp-event-publisher.ts`](../apps/api/src/outbox/infrastructure/amqp-event-publisher.ts), and its counterpart in the worker.
+**Ports and adapters.** The domain imports neither NestJS nor SQL. Replacing RabbitMQ with another queue touches no business rule: in the relay, [`amqp-event-publisher.ts`](../apps/api/src/outbox/infrastructure/amqp-event-publisher.ts) and its settings are replaced; in the worker, the files that receive and publish messages.
 
 **Repository.** Use cases ask for tasks without knowing where they come from, so they are tested with an in-memory version.
 

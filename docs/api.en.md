@@ -55,6 +55,10 @@ curl -s $API/reports/$REPORT -H "$AUTH" | jq .metrics
 
 The last command shows something like `{"pending": 0, "completed": 1, "avgResolutionSeconds": 0.41}`.
 
+## Accounts
+
+The email is case-insensitive. The password has 10 to 128 characters.
+
 ## Creating and editing
 
 | Field | Rule |
@@ -68,6 +72,8 @@ The last command shows something like `{"pending": 0, "completed": 1, "avgResolu
 | `projectId` | One of your projects, or `null` |
 
 An unknown field is rejected with `400`. A task can go from any status to a different one.
+
+To move a task, `PATCH /tasks/:id/place` takes `version`, `status` and `afterId`: the task that ends right above, or `null` to put it first.
 
 ## Common rules
 
@@ -104,11 +110,12 @@ They all have the same format (RFC 9457, `application/problem+json`):
 | `401` | The token is missing or expired, or the password is wrong |
 | `403` | The request comes from a site that is not allowed |
 | `404` | It does not exist or belongs to another user |
-| `409` | Stale version, email already registered or project limit |
+| `409` | The request clashes with the current state: stale version, the task already has that status, the task above is gone, email already registered, project limit or a session just refreshed |
 | `413` | The content is over 64 KB |
 | `422` | Idempotency key used with other content |
 | `429` | Too many requests; `Retry-After` says how many seconds to wait |
-| `503` | The database does not answer |
+| `500` | Unexpected error; also when the database does not answer |
+| `502`, `503`, `504` | Nginx cannot reach the API. `/health/ready` also answers `503` without a database |
 
 ## Rate limits
 

@@ -8,7 +8,7 @@ Gestor de tareas hecho con tres servicios: una **API en TypeScript** (NestJS), u
 
 ## Ejecutar
 
-Solo hace falta Docker con Compose.
+Hace falta Docker con Compose, y `bash` y `openssl` para crear las contraseñas.
 
 ```bash
 infra/scripts/init-env.sh             # crea .env con contraseñas aleatorias

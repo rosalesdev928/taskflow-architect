@@ -10,7 +10,7 @@ A task manager built with three services: a **TypeScript API** (NestJS), a **Pyt
 
 ## Run it
 
-You only need Docker with Compose.
+You need Docker with Compose, and `bash` and `openssl` to create the passwords.
 
 ```bash
 infra/scripts/init-env.sh             # creates .env with random passwords

@@ -63,7 +63,7 @@ El navegador muestra el cambio al instante y envía el estado y la tarea que que
 1. `POST /reports` guarda la solicitud y su evento, y responde `202` con estado `pending`.
 2. El relay publica el evento y el worker lo recibe.
 3. El worker cuenta las tareas pendientes y completadas, y promedia el tiempo entre crear y completar.
-4. El navegador pregunta cada 2 segundos hasta que el estado es `completed` o `failed`.
+4. El navegador pregunta cada 2 segundos hasta que el estado es `completed` o `failed`. Si pasa un minuto, deja de preguntar y ofrece un botón para volver a consultar.
 
 En la prueba de carga, el 95 % de los reportes tardó menos de 0.62 segundos en total. En el reporte, «pendientes» incluye también las tareas en progreso.
 

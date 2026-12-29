@@ -32,7 +32,7 @@ Los servicios usan OpenTelemetry, así que cambiar Prometheus o Tempo por otro p
 
 ## Seguir una solicitud
 
-Cada respuesta trae `X-Request-Id`, y los errores lo incluyen como `requestId`. Ese valor aparece en los logs de Nginx, la API y el worker:
+Cada respuesta de la API trae `X-Request-Id`, y los errores lo incluyen como `requestId`. Ese valor aparece en los logs de Nginx, la API y el worker:
 
 ```bash
 docker compose logs | grep <requestId>
@@ -49,7 +49,7 @@ La API, el relay y el worker escriben una línea JSON por suceso. Docker guarda 
 | Alerta | Se activa cuando |
 | --- | --- |
 | `DeadLetters` | Hay mensajes fallidos |
-| `EventsNotPublished` | Un evento espera más de un minuto |
+| `EventsNotPublished` | Un evento lleva más de un minuto esperando, durante otro minuto |
 | `RelaySilent` | El relay no informa durante 3 minutos |
 | `WorkerBehind` | Hay más de 1000 mensajes en espera durante 5 minutos |
 | `ApiErrors` | Más del 2 % de las solicitudes falla |

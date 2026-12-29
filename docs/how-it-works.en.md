@@ -63,7 +63,7 @@ The browser shows the change at once and sends the status and the task that ends
 1. `POST /reports` stores the request and its event, and answers `202` with status `pending`.
 2. The relay publishes the event and the worker receives it.
 3. The worker counts pending and completed tasks, and averages the time between creating and completing.
-4. The browser asks every 2 seconds until the status is `completed` or `failed`.
+4. The browser asks every 2 seconds until the status is `completed` or `failed`. After one minute it stops and offers a button to check again.
 
 In the load test, 95% of the reports took less than 0.62 seconds in total. In the report, "pending" also includes the tasks in progress.
 
