@@ -38,8 +38,9 @@ export class Login {
     if (!user || !matches) throw new AppError('unauthorized', 'Wrong email or password');
 
     const refreshToken = newRefreshToken();
-    const expiresAt = new Date(this.now().getTime() + this.refreshTtlSeconds * 1000);
-    await this.sessions.start({ userId: user.id, expiresAt }, hashRefreshToken(refreshToken));
+    const now = this.now();
+    const expiresAt = new Date(now.getTime() + this.refreshTtlSeconds * 1000);
+    await this.sessions.start({ userId: user.id, expiresAt }, hashRefreshToken(refreshToken), now);
     const access = await this.accessTokens.issue(user.id);
     return {
       accessToken: access.token,

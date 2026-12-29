@@ -1,11 +1,17 @@
 import { randomUUID } from 'node:crypto';
+import { sql } from 'kysely';
 import type { Db } from '../../shared/infrastructure/database.js';
 import type { RefreshSession, RefreshSessionRepository } from '../application/ports.js';
 
 export class KyselyRefreshSessionRepository implements RefreshSessionRepository {
   constructor(private readonly db: Db) {}
 
-  async start(session: RefreshSession, tokenHash: string): Promise<void> {
+  async start(session: RefreshSession, tokenHash: string, now: Date): Promise<void> {
+    await this.db
+      .deleteFrom('app.refresh_sessions')
+      .where('user_id', '=', session.userId)
+      .where('expires_at', '<=', now)
+      .execute();
     await this.db
       .insertInto('app.refresh_sessions')
       .values({
@@ -22,13 +28,7 @@ export class KyselyRefreshSessionRepository implements RefreshSessionRepository 
 
   rotate(tokenHash: string, nextTokenHash: string, now: Date): Promise<RefreshSession | null> {
     return this.db.transaction().execute(async (tx) => {
-      // The row lock makes two simultaneous uses of one token run one after the other.
-      const session = await tx
-        .selectFrom('app.refresh_sessions')
-        .selectAll()
-        .where('token_hash', '=', tokenHash)
-        .forUpdate()
-        .executeTakeFirst();
+      const session = await lockFamily(tx, tokenHash);
       if (!session || session.revoked_at || session.expires_at <= now) return null;
 
       if (session.used_at) {
@@ -57,14 +57,32 @@ export class KyselyRefreshSessionRepository implements RefreshSessionRepository 
     });
   }
 
-  async revokeFamily(tokenHash: string, now: Date): Promise<void> {
-    const session = await this.db
-      .selectFrom('app.refresh_sessions')
-      .select('family_id')
-      .where('token_hash', '=', tokenHash)
-      .executeTakeFirst();
-    if (session) await revoke(this.db, session.family_id, now);
+  revokeFamily(tokenHash: string, now: Date): Promise<void> {
+    return this.db.transaction().execute(async (tx) => {
+      const session = await lockFamily(tx, tokenHash);
+      if (session) await revoke(tx, session.family_id, now);
+    });
   }
+}
+
+/**
+ * Serializes every change to a family until the transaction ends. Row locks are
+ * not enough: a revocation would miss the token that a concurrent rotation is
+ * about to insert. The session is read after the lock, so it is up to date.
+ */
+async function lockFamily(tx: Db, tokenHash: string) {
+  const found = await tx
+    .selectFrom('app.refresh_sessions')
+    .select('family_id')
+    .where('token_hash', '=', tokenHash)
+    .executeTakeFirst();
+  if (!found) return undefined;
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${found.family_id}, 0))`.execute(tx);
+  return tx
+    .selectFrom('app.refresh_sessions')
+    .selectAll()
+    .where('token_hash', '=', tokenHash)
+    .executeTakeFirst();
 }
 
 async function revoke(db: Db, familyId: string, now: Date): Promise<void> {

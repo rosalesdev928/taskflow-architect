@@ -28,7 +28,8 @@ export interface RefreshSession {
 }
 
 export interface RefreshSessionRepository {
-  start(session: RefreshSession, tokenHash: string): Promise<void>;
+  /** Opens a new family and drops the user's expired sessions. */
+  start(session: RefreshSession, tokenHash: string, now: Date): Promise<void>;
   /**
    * Swaps a token for the next one of the same family, keeping its expiry.
    * Returns null when it is unknown, expired or revoked. A token that was
