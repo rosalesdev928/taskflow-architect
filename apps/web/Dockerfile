@@ -8,9 +8,11 @@ RUN npm ci --no-audit --no-fund
 COPY apps/web apps/web
 RUN npm run build -w @taskflow/web
 
-FROM nginxinc/nginx-unprivileged:1.31.7-alpine-slim
-USER root
+FROM nginx:1.30.9-alpine-slim
 RUN apk upgrade --no-cache
-USER nginx
-COPY infra/nginx/ /etc/nginx/conf.d/
+COPY infra/nginx/nginx.conf /etc/nginx/nginx.conf
+COPY infra/nginx/default.conf infra/nginx/security-headers.inc /etc/nginx/conf.d/
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
+USER nginx
+EXPOSE 8080
+CMD ["nginx", "-g", "daemon off;"]
