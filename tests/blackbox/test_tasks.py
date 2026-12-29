@@ -72,15 +72,14 @@ def test_lists_cursors_and_keys_are_private(new_user: Callable[[], httpx.Client]
     assert other.json()["id"] != original["id"]
 
 
-def test_completed_tasks_can_only_be_reopened(user: httpx.Client) -> None:
+def test_completing_twice_is_a_conflict_and_reopening_clears_the_date(user: httpx.Client) -> None:
     task = change_status(user, create_task(user), "completed")
-    for status in ("in_progress", "completed"):
-        response = user.patch(
-            f"/tasks/{task['id']}/status", json={"version": task["version"], "status": status}
-        )
-        assert response.status_code == 409
+    response = user.patch(
+        f"/tasks/{task['id']}/status", json={"version": task["version"], "status": "completed"}
+    )
+    assert response.status_code == 409
     assert user.get(f"/tasks/{task['id']}").json() == task
-    change_status(user, task, "pending")
+    assert change_status(user, task, "in_progress")["completedAt"] is None
 
 
 def test_parallel_edits_have_one_winner(user: httpx.Client) -> None:

@@ -171,6 +171,7 @@ export class ListTasksDto {
 
 export class SummaryQueryDto {
   @ApiPropertyOptional({
+    type: String,
     default: 'UTC',
     example: 'America/Lima',
     description: 'IANA name; decides when each day starts',
