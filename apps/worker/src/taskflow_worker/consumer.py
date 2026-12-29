@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from .broker import DEAD_LETTER_QUEUE, QUEUE, ConfirmedPublisher, Topology, declare, trace_headers
 from .events import Event, parse_event
-from .handlers import HANDLERS, Store, give_up, handle
+from .handlers import EVENT_TYPES, Store, give_up, handle
 from .store import StoreUnavailable
 
 logger = logging.getLogger(__name__)
@@ -122,7 +122,8 @@ class Consumer:
         # Continues the trace of the request that caused the event.
         origin = propagate.extract(trace_headers(delivery.properties))
         # Only known types, or a strange message could create endless metric series.
-        kind = next((name for name in HANDLERS if name == delivery.properties.type), "unknown")
+        declared = str(delivery.properties.type)
+        kind = declared if declared in EVENT_TYPES else "unknown"
         started = perf_counter()
         with tracer.start_as_current_span(
             f"process {kind}", context=origin, kind=trace.SpanKind.CONSUMER

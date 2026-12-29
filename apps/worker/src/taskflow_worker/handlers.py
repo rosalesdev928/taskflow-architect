@@ -1,7 +1,7 @@
 """One handler per kind of event. Supporting a new one means adding it to HANDLERS."""
 
 from collections.abc import Callable, Mapping
-from typing import Any, Protocol
+from typing import Any, Protocol, get_args
 from uuid import UUID
 
 from .events import (
@@ -35,6 +35,10 @@ HANDLERS: Mapping[type[Event], Callable[[Any, Store], None]] = {
     TaskDeleted: record_task,
     ReportRequested: build_report,
 }
+
+EVENT_TYPES: frozenset[str] = frozenset(
+    name for model in HANDLERS for name in get_args(model.model_fields["type"].annotation)
+)
 
 
 def handle(event: Event, store: Store) -> None:
