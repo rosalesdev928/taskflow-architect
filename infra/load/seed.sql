@@ -25,6 +25,10 @@ FROM (
 ) t
 JOIN owners ON owners.n = t.owner;
 
+-- An empty table would be read whole, hiding whether its index works.
+INSERT INTO app.task_activity (task_id, occurred_at, details)
+SELECT id, created_at, '{"type": "created"}' FROM app.tasks;
+
 -- What the worker would have built from the events of those tasks.
 INSERT INTO analytics.task_facts (task_id, user_id, version, created_at, completed_at)
 SELECT id, user_id, version, created_at, completed_at FROM app.tasks;
@@ -34,6 +38,6 @@ SELECT gen_random_uuid(), owners.id, gen_random_uuid(), md5(owners.n || '-' || s
        now() + s * interval '1 hour', now()
 FROM owners, generate_series(1, 100) s;
 
-VACUUM ANALYZE app.users, app.tasks, app.refresh_sessions, analytics.task_facts;
+VACUUM ANALYZE app.users, app.tasks, app.task_activity, app.refresh_sessions, analytics.task_facts;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 SELECT pg_stat_statements_reset(), pg_stat_reset();

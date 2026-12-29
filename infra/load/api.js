@@ -76,7 +76,7 @@ export function read(tokens) {
 
   const first = list('', 'list');
   list(`?limit=100&status=${pick(['pending', 'in_progress', 'completed'])}`, 'list by status');
-  const past = new Date(Date.now() - Math.random() * YEAR_MS).toISOString();
+  const past = Math.floor(Date.now() - Math.random() * YEAR_MS);
   const cursor = b64encode(`${past}|00000000-0000-4000-8000-000000000000`, 'rawurl');
   list(`?cursor=${cursor}`, 'list deep page');
 
