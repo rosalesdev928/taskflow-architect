@@ -6,9 +6,11 @@
     "node": ">=22"
   },
   "workspaces": [
-    "contracts"
+    "contracts",
+    "apps/api"
   ],
   "scripts": {
+    "build": "npm run build --workspaces --if-present",
     "lint": "biome ci .",
     "format": "biome check --write .",
     "typecheck": "npm run typecheck --workspaces --if-present",

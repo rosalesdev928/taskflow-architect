@@ -2,6 +2,44 @@
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
-  "javascript": { "formatter": { "quoteStyle": "single" } },
-  "linter": { "enabled": true }
+  "javascript": {
+    "formatter": { "quoteStyle": "single" },
+    "parser": { "unsafeParameterDecoratorsEnabled": true }
+  },
+  "linter": { "enabled": true },
+  "overrides": [
+    {
+      "includes": ["apps/api/src/**/http/**"],
+      "linter": { "rules": { "style": { "useImportType": "off" } } }
+    },
+    {
+      "includes": ["apps/api/src/**/domain/**", "apps/api/src/**/application/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@nestjs/*",
+                      "@fastify/*",
+                      "fastify",
+                      "kysely",
+                      "pg",
+                      "redis",
+                      "**/infrastructure/**",
+                      "**/http/**"
+                    ],
+                    "message": "Domain and application code must not depend on frameworks or adapters."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
