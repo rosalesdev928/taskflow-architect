@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 448" preserveAspectRatio="xMidYMid slice">
+  <title>TaskFlow</title>
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M150 -10H560" stroke-width="104" stroke-opacity="0.07" />
+    <path d="M214 176l98 106L520 74" stroke-width="104" stroke-opacity="0.09" />
+    <path d="M-40 404H120" stroke-width="72" stroke-opacity="0.06" />
+    <path d="M236 470H420" stroke-width="72" stroke-opacity="0.05" />
+  </g>
+</svg>
