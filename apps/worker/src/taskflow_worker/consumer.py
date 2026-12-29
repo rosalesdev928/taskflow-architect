@@ -9,6 +9,7 @@ from typing import NamedTuple
 import pika
 from opentelemetry import metrics, propagate, trace
 from pika.adapters.thread_safe_connection import Channel
+from pika.adapters.utils.connection_workflow import AMQPConnectorException
 from pika.exceptions import AMQPConnectionError, AMQPError
 from pydantic import ValidationError
 
@@ -29,6 +30,7 @@ duration = metrics.get_meter(__name__).create_histogram(
 
 MAX_ATTEMPTS = 5
 PREFETCH = 20
+INITIAL_DELAY_SECONDS = 1.0
 MAX_DELAY_SECONDS = 10.0
 
 
@@ -66,7 +68,7 @@ class Consumer:
         self._stop = stop
         self._handler = handler
         self._heartbeat_file = heartbeat_file
-        self._delay = 1.0
+        self._delay = INITIAL_DELAY_SECONDS
 
     def run(self) -> None:
         while not self._stop.is_set():
@@ -75,7 +77,7 @@ class Consumer:
                 self._consume()
             except Stopping:
                 return
-            except (AMQPError, OSError) as error:
+            except (AMQPError, AMQPConnectorException, OSError) as error:
                 logger.warning(
                     "broker unavailable",
                     extra={"fields": {"reason": repr(error), "retryInSeconds": self._delay}},
@@ -105,7 +107,7 @@ class Consumer:
                 ),
             )
             publisher = ConfirmedPublisher(connection)
-            self._delay = 1.0
+            self._delay = INITIAL_DELAY_SECONDS
             logger.info("waiting for events")
             # On return, closing the connection gives unsettled messages back to the queue.
             while not self._stop.is_set():
