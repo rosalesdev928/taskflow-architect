@@ -1,0 +1,36 @@
+[project]
+name = "taskflow-blackbox"
+version = "0.1.0"
+description = "Black-box tests for the TaskFlow API"
+requires-python = ">=3.14"
+dependencies = [
+    "httpx>=0.29.0",
+    "jsonschema[format-nongpl]>=4.26.0",
+    "pytest>=9.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "ruff>=0.17.8",
+    "types-jsonschema>=4.26.0.20261224",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers --strict-config"
+filterwarnings = ["error"]
+markers = ["slow: waits for real time to pass; skip with -m 'not slow'"]
+xfail_strict = true
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = ["COM812", "CPY", "D", "PLR2004", "S101", "TC"]
+
+[tool.mypy]
+strict = true
