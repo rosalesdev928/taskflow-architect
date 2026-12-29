@@ -8,6 +8,8 @@ import { ConsoleLogger, type LogLevel, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { SwaggerModule } from '@nestjs/swagger';
+import { context, trace } from '@opentelemetry/api';
+import { getRPCMetadata } from '@opentelemetry/core';
 import { appModule } from './app.module.js';
 import type { AppConfig } from './config.js';
 import { createOpenApi } from './shared/http/openapi.js';
@@ -39,6 +41,10 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
 
   adapter.getInstance().addHook('onRequest', async (request, reply) => {
     reply.header('x-request-id', request.id);
+    // Lets support find the trace from the reference code that the user sees.
+    trace.getActiveSpan()?.setAttribute('request.id', request.id);
+    const metadata = getRPCMetadata(context.active());
+    if (metadata) metadata.route = request.routeOptions.url ?? 'unknown';
   });
   // After body parsing, which would otherwise lose the asynchronous context.
   adapter.getInstance().addHook('preHandler', (request, _reply, done) => {

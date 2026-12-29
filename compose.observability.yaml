@@ -1,0 +1,77 @@
+# Metrics, traces and dashboards. Optional, on top of the base file:
+#   docker compose -f compose.yaml -f compose.observability.yaml up --build
+# Grafana: http://localhost:3030, user admin, password in .env
+
+x-telemetry: &telemetry
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://prometheus:9090/api/v1/otlp/v1/metrics
+  OTEL_METRICS_EXPORTER: otlp
+  OTEL_LOGS_EXPORTER: none
+  OTEL_METRIC_EXPORT_INTERVAL: 10000
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  api:
+    environment:
+      <<: *telemetry
+      OTEL_SERVICE_NAME: api
+
+  relay:
+    environment:
+      <<: *telemetry
+      OTEL_SERVICE_NAME: relay
+
+  worker:
+    environment:
+      <<: *telemetry
+      OTEL_SERVICE_NAME: worker
+
+  prometheus:
+    <<: *hardened
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-otlp-receiver
+    volumes:
+      - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+
+  tempo:
+    <<: *hardened
+    image: grafana/tempo:3.1.2
+    command: [-config.file=/etc/tempo.yml]
+    volumes:
+      - ./infra/observability/tempo.yml:/etc/tempo.yml:ro
+      - tempo-data:/var/tempo
+
+  grafana:
+    <<: *hardened
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?add it to .env, see .env.example}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3030}:3000"
+    volumes:
+      - ./infra/observability/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  prometheus-data:
+  tempo-data:
+  grafana-data:

@@ -1,9 +1,9 @@
 import { createRequire } from 'node:module';
 import type { Socket } from 'node:net';
+import { context, propagation, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
 import amqp, { type ChannelModel, type ConfirmChannel } from 'amqplib';
 import type { RelayConfig } from '../../config.js';
-import type { EventEnvelope } from '../../shared/application/events.js';
-import type { EventPublisher } from '../application/ports.js';
+import type { EventPublisher, OutboxMessage } from '../application/ports.js';
 
 interface Topology {
   exchange: { name: string; type: string };
@@ -34,12 +34,12 @@ export class AmqpEventPublisher implements EventPublisher {
     private readonly confirmTimeoutMs = 10_000,
   ) {}
 
-  async publish(events: EventEnvelope[]): Promise<void> {
+  async publish(messages: OutboxMessage[]): Promise<void> {
     this.session ??= await this.connect();
     const { connection, channel, unroutable } = this.session;
     try {
       await withTimeout(
-        Promise.all(events.map((event) => send(channel, event))),
+        Promise.all(messages.map((message) => send(channel, message))),
         this.confirmTimeoutMs,
       );
       if (unroutable.size > 0) throw new Error(`${unroutable.size} events reached no queue`);
@@ -104,21 +104,33 @@ function destroy(connection: ChannelModel): void {
   stream.destroy();
 }
 
-function send(channel: ConfirmChannel, event: EventEnvelope): Promise<void> {
-  return new Promise((resolve, reject) => {
+const tracer = trace.getTracer('outbox-relay');
+
+function send(channel: ConfirmChannel, { payload, traceparent }: OutboxMessage): Promise<void> {
+  // Continues the trace of the request that caused the event.
+  const origin = propagation.extract(context.active(), traceparent ? { traceparent } : {});
+  const span = tracer.startSpan(`publish ${payload.type}`, { kind: SpanKind.PRODUCER }, origin);
+  const headers: Record<string, string> = {};
+  propagation.inject(trace.setSpan(origin, span), headers);
+  return new Promise<void>((resolve, reject) => {
     channel.publish(
       topology.exchange.name,
-      event.type,
-      Buffer.from(JSON.stringify(event)),
+      payload.type,
+      Buffer.from(JSON.stringify(payload)),
       {
-        messageId: event.eventId,
-        correlationId: event.correlationId,
-        type: event.type,
+        messageId: payload.eventId,
+        correlationId: payload.correlationId,
+        type: payload.type,
         contentType: 'application/json',
         persistent: true,
         mandatory: true,
+        headers,
       },
-      (error) => (error ? reject(error) : resolve()),
+      (error) => {
+        if (error) span.setStatus({ code: SpanStatusCode.ERROR, message: String(error) });
+        span.end();
+        error ? reject(error) : resolve();
+      },
     );
   });
 }

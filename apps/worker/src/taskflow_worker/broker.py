@@ -43,6 +43,12 @@ def connection_parameters(broker: Broker) -> pika.ConnectionParameters:
     )
 
 
+def trace_headers(properties: pika.BasicProperties) -> dict[str, Any]:
+    """The W3C trace context that the message carries."""
+    headers = properties.headers or {}
+    return {"traceparent": headers["traceparent"]} if "traceparent" in headers else {}
+
+
 class NotConfirmed(AMQPError):
     """The broker did not store the message, or never said so."""
 
@@ -72,14 +78,14 @@ class ConfirmedPublisher:
             exchange="",
             routing_key=queue,
             body=body,
-            # The original headers stay behind: they hold the count of past attempts.
+            # Only the trace is kept: the other headers hold the count of past attempts.
             properties=pika.BasicProperties(
                 message_id=original.message_id,
                 correlation_id=original.correlation_id,
                 type=original.type,
                 content_type=original.content_type,
                 delivery_mode=pika.DeliveryMode.Persistent,
-                headers=headers,
+                headers=trace_headers(original) | (headers or {}),
             ),
             mandatory=True,
         )

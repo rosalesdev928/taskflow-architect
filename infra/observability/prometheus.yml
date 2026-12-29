@@ -1,0 +1,17 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+rule_files: [/etc/prometheus/alerts.yml]
+
+# The services push their metrics; only the broker is scraped.
+otlp:
+  promote_resource_attributes: [service.name]
+
+scrape_configs:
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics]
+    static_configs:
+      - targets: [rabbitmq:15692]

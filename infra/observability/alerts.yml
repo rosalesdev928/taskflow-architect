@@ -1,0 +1,36 @@
+# Shown in Grafana under Alerting. Sending them to a person needs an Alertmanager.
+groups:
+  - name: taskflow
+    rules:
+      - alert: DeadLetters
+        expr: rabbitmq_detailed_queue_messages{queue="worker.events.dlq"} > 0
+        annotations:
+          summary: "{{ $value }} events could not be processed. Fix the cause and replay the queue."
+      - alert: EventsNotPublished
+        expr: outbox_oldest_age_seconds > 60
+        for: 1m
+        annotations:
+          summary: The oldest event has waited {{ $value | humanizeDuration }} in the outbox.
+      - alert: RelaySilent
+        expr: absent_over_time(outbox_pending[3m])
+        annotations:
+          summary: The outbox relay is not reporting.
+      - alert: WorkerBehind
+        expr: rabbitmq_detailed_queue_messages{queue="worker.events"} > 1000
+        for: 5m
+        annotations:
+          summary: "{{ $value }} events are waiting for the worker."
+      - alert: ApiErrors
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            / sum(rate(http_server_request_duration_seconds_count[5m])) > 0.02
+        for: 2m
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the requests fail."
+      - alert: ApiSlow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_server_request_duration_seconds_bucket[5m]))) > 0.5
+        for: 5m
+        annotations:
+          summary: The slowest 5% of the requests take over {{ $value | humanizeDuration }}.

@@ -139,7 +139,7 @@ services:
     <<: *hardened
     build: *api-build
     image: taskflow-api
-    command: ["node", "--enable-source-maps", "dist/relay.js"]
+    command: ["node", "--enable-source-maps", "--import", "./dist/telemetry.js", "dist/relay.js"]
     environment:
       <<: [*database, *broker]
       DB_API_PASSWORD: ${DB_API_PASSWORD:?}

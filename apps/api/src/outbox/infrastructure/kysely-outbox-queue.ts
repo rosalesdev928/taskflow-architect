@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import type { Db } from '../../shared/infrastructure/database.js';
 import type { EventPublisher, OutboxQueue } from '../application/ports.js';
 
@@ -12,7 +13,7 @@ export class KyselyOutboxQueue implements OutboxQueue {
       // crash releases them unpublished. The cost is a possible duplicate.
       const rows = await tx
         .selectFrom('app.outbox')
-        .select(['id', 'payload'])
+        .select(['id', 'payload', 'traceparent'])
         .where('published_at', 'is', null)
         .orderBy('id')
         .limit(limit)
@@ -21,7 +22,7 @@ export class KyselyOutboxQueue implements OutboxQueue {
         .execute();
       if (rows.length === 0) return 0;
 
-      await publish(rows.map((row) => row.payload));
+      await publish(rows);
       await tx
         .updateTable('app.outbox')
         .set({ published_at: new Date() })
@@ -33,6 +34,18 @@ export class KyselyOutboxQueue implements OutboxQueue {
         .execute();
       return rows.length;
     });
+  }
+
+  async backlog(): Promise<{ count: number; oldestAgeSeconds: number }> {
+    const { count, age } = await this.db
+      .selectFrom('app.outbox')
+      .select((query) => [
+        query.fn.countAll<string>().as('count'),
+        sql<number>`coalesce(extract(epoch FROM now() - min(created_at)), 0)::float8`.as('age'),
+      ])
+      .where('published_at', 'is', null)
+      .executeTakeFirstOrThrow();
+    return { count: Number(count), oldestAgeSeconds: age };
   }
 
   async deletePublishedBefore(date: Date): Promise<void> {

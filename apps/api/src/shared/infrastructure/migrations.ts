@@ -126,6 +126,11 @@ const migrations: Record<string, Migration> = {
       `.execute(db);
     },
   },
+  '005_outbox_traceparent': {
+    async up(db) {
+      await sql`ALTER TABLE app.outbox ADD COLUMN traceparent text`.execute(db);
+    },
+  },
 };
 
 /** Applies pending migrations and returns their names. */

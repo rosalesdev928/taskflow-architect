@@ -34,6 +34,8 @@ export interface Database {
     event_id: string;
     type: string;
     payload: EventEnvelope;
+    /** W3C trace context of the request that caused the event. */
+    traceparent: string | null;
     created_at: Generated<Date>;
     published_at: Date | null;
   };

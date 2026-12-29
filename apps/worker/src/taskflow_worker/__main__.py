@@ -7,11 +7,13 @@ from .config import load_config
 from .consumer import Consumer
 from .log import configure_logging
 from .store import PostgresStore
+from .telemetry import start_telemetry
 
 
 def main() -> None:
     config = load_config()
     configure_logging(config.log_level)
+    stop_telemetry = start_telemetry()
     stop = Event()
     for name in (signal.SIGINT, signal.SIGTERM):
         signal.signal(name, lambda *_: stop.set())
@@ -26,6 +28,7 @@ def main() -> None:
         heartbeat_file=config.heartbeat_file,
     ).run()
     store.close()
+    stop_telemetry()
     logging.getLogger(__name__).info("worker stopped")
 
 

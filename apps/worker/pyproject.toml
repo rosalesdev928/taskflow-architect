@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "Builds task metrics and reports from TaskFlow events"
 requires-python = ">=3.14"
 dependencies = [
+    "opentelemetry-exporter-otlp-proto-http>=1.46.2",
+    "opentelemetry-sdk>=1.46.2",
     "pika>=1.5.2",
     "psycopg[binary]>=3.3.11",
     "pydantic>=2.14.4",

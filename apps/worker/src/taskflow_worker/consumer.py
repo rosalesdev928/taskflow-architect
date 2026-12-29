@@ -3,19 +3,29 @@ from collections.abc import Callable
 from pathlib import Path
 from queue import Empty, SimpleQueue
 from threading import Event as Flag
+from time import perf_counter
 from typing import NamedTuple
 
 import pika
+from opentelemetry import metrics, propagate, trace
 from pika.adapters.thread_safe_connection import Channel
 from pika.exceptions import AMQPConnectionError, AMQPError
 from pydantic import ValidationError
 
-from .broker import DEAD_LETTER_QUEUE, QUEUE, ConfirmedPublisher, Topology, declare
+from .broker import DEAD_LETTER_QUEUE, QUEUE, ConfirmedPublisher, Topology, declare, trace_headers
 from .events import Event, parse_event
-from .handlers import Store, give_up, handle
+from .handlers import HANDLERS, Store, give_up, handle
 from .store import StoreUnavailable
 
 logger = logging.getLogger(__name__)
+
+tracer = trace.get_tracer(__name__)
+# Its count also gives the number of events by outcome.
+duration = metrics.get_meter(__name__).create_histogram(
+    "event.process.duration",
+    unit="s",
+    explicit_bucket_boundaries_advisory=[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 5, 30],
+)
 
 MAX_ATTEMPTS = 5
 PREFETCH = 20
@@ -106,9 +116,24 @@ class Consumer:
                     delivery = deliveries.get(timeout=0.5)
                 except Empty:
                     continue
-                self._process(channel, publisher, delivery)
+                self._observe(channel, publisher, delivery)
 
-    def _process(self, channel: Channel, publisher: ConfirmedPublisher, delivery: Delivery) -> None:
+    def _observe(self, channel: Channel, publisher: ConfirmedPublisher, delivery: Delivery) -> None:
+        # Continues the trace of the request that caused the event.
+        origin = propagate.extract(trace_headers(delivery.properties))
+        # Only known types, or a strange message could create endless metric series.
+        kind = next((name for name in HANDLERS if name == delivery.properties.type), "unknown")
+        started = perf_counter()
+        with tracer.start_as_current_span(
+            f"process {kind}", context=origin, kind=trace.SpanKind.CONSUMER
+        ) as span:
+            outcome = self._process(channel, publisher, delivery)
+            span.set_attribute("event.outcome", outcome)
+            if outcome != "handled":
+                span.set_status(trace.StatusCode.ERROR)
+        duration.record(perf_counter() - started, {"type": kind, "outcome": outcome})
+
+    def _process(self, channel: Channel, publisher: ConfirmedPublisher, delivery: Delivery) -> str:
         tag, properties, body = delivery
         try:
             event = parse_event(body)
@@ -116,7 +141,7 @@ class Consumer:
             # Only the location and kind of each problem: the content may be private.
             problems = [f"{'.'.join(map(str, e['loc']))}: {e['type']}" for e in error.errors()]
             self._bury(channel, publisher, delivery, f"invalid message ({problems})")
-            return
+            return "dead_lettered"
 
         attempt = previous_attempts(properties) + 1
         fields = {
@@ -136,12 +161,12 @@ class Consumer:
                 logger.exception("event failed", extra={"fields": fields})
                 if attempt < MAX_ATTEMPTS:
                     channel.basic_reject(tag, requeue=False)
-                    return
+                    return "retried"
                 failure = type(error).__name__
             else:
                 channel.basic_ack(tag)
                 logger.info("event handled", extra={"fields": fields})
-                return
+                return "handled"
 
         try:
             self._when_available(lambda: give_up(event, self._store, failure))
@@ -150,6 +175,7 @@ class Consumer:
         except Exception:
             logger.exception("could not record the failure", extra={"fields": fields})
         self._bury(channel, publisher, delivery, failure)
+        return "dead_lettered"
 
     def _when_available(self, work: Callable[[], None]) -> None:
         delay = 0.5

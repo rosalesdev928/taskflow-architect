@@ -26,7 +26,7 @@ export async function runRelay(options: RelayOptions): Promise<void> {
     options.onPass();
     let waitMs = pollMs;
     try {
-      const count = await queue.drain(BATCH_SIZE, (events) => publisher.publish(events));
+      const count = await queue.drain(BATCH_SIZE, (messages) => publisher.publish(messages));
       failures = 0;
       if (count > 0) options.onPublished(count);
       if (count === BATCH_SIZE) continue;
