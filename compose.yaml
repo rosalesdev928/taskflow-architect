@@ -1,11 +1,42 @@
 name: taskflow
 
+# Containers run without root, extra privileges or a writable file system.
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-database: &database
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+  POSTGRES_DB: ${POSTGRES_DB:?run infra/scripts/init-env.sh first}
+
+x-broker: &broker
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  RABBITMQ_USER: ${RABBITMQ_USER:?}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+
+# Unhealthy when the main loop has not turned for a minute.
+x-heartbeat: &heartbeat
+  test: ["CMD-SHELL", "[ $$(( $$(date +%s) - $$(stat -c %Y /tmp/alive) )) -lt 60 ]"]
+  interval: 10s
+  timeout: 3s
+  retries: 3
+  start_period: 20s
+
 services:
   postgres:
     image: postgres:18.7-alpine
+    logging: *logging
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?copy .env.example to .env}
+      POSTGRES_DB: ${POSTGRES_DB:?run infra/scripts/init-env.sh first}
       POSTGRES_USER: ${POSTGRES_USER:?}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
@@ -25,6 +56,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:4.4.2-management-alpine
+    logging: *logging
     hostname: rabbitmq
     restart: unless-stopped
     environment:
@@ -43,6 +75,7 @@ services:
 
   redis:
     image: redis:8.12.2-alpine
+    logging: *logging
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?}
@@ -57,6 +90,102 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  migrate:
+    <<: *hardened
+    build: &api-build
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: taskflow-api
+    restart: on-failure:5
+    command: ["node", "dist/migrate.js"]
+    environment:
+      <<: *database
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *hardened
+    build: *api-build
+    image: taskflow-api
+    environment:
+      <<: *database
+      API_PORT: 3001
+      DB_API_PASSWORD: ${DB_API_PASSWORD:?}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      WEB_ORIGINS: ${PUBLIC_ORIGIN:-http://localhost:${WEB_PORT:-8088}}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # Only Nginx can reach this container; it runs in a private network.
+      TRUSTED_PROXIES: uniquelocal
+      RATE_LIMIT_AUTH: ${RATE_LIMIT_AUTH:-10}
+      RATE_LIMIT_DEFAULT: ${RATE_LIMIT_DEFAULT:-300}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    networks: [default, edge]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3001/api/v1/health/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  relay:
+    <<: *hardened
+    build: *api-build
+    image: taskflow-api
+    command: ["node", "--enable-source-maps", "dist/relay.js"]
+    environment:
+      <<: [*database, *broker]
+      DB_API_PASSWORD: ${DB_API_PASSWORD:?}
+      HEARTBEAT_FILE: /tmp/alive
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+    healthcheck: *heartbeat
+
+  worker:
+    <<: *hardened
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    image: taskflow-worker
+    environment:
+      <<: [*database, *broker]
+      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD:?}
+      HEARTBEAT_FILE: /tmp/alive
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+    healthcheck: *heartbeat
+
+  web:
+    <<: *hardened
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: taskflow-web
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8088}:8080"
+    networks: [edge]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+networks:
+  # The web container can reach the API, but not the databases or the broker.
+  edge:
 
 volumes:
   postgres-data:

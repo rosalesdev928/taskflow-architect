@@ -75,7 +75,7 @@ jobs:
         with:
           persist-credentials: false
       - run: shellcheck infra/postgres/*.sh infra/scripts/*.sh
-      - run: cp .env.example .env
+      - run: infra/scripts/init-env.sh
       - run: docker compose up --build --wait --wait-timeout 180
       - run: bash infra/scripts/check-infra.sh
       - if: failure()

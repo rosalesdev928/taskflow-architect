@@ -1,0 +1,14 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!contracts
+!apps
+!infra/nginx
+**/node_modules
+**/dist
+**/test
+**/tests
+**/.venv
+**/__pycache__
+**/.env*
