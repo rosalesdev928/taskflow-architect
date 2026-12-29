@@ -157,3 +157,18 @@ it('login removes the expired sessions of the user', async () => {
   await db.destroy();
   expect(sessions).toHaveLength(1);
 });
+
+it('a token of an account that was removed cannot create anything', async () => {
+  const { credentials, request } = await signUp(app);
+  const db = createDb(inject('db'), console.error);
+  await db.deleteFrom('app.users').where('email', '=', credentials.email).execute();
+  await db.destroy();
+
+  const attempts = await Promise.all([
+    request('POST', '/tasks', { title: 'late' }),
+    request('POST', '/projects', { name: 'late' }),
+    request('POST', '/reports'),
+    request('GET', '/users/me'),
+  ]);
+  expect(attempts.map(({ status }) => status)).toEqual([401, 401, 401, 401]);
+});

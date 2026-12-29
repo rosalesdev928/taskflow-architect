@@ -1,4 +1,4 @@
-import type { Db } from '../../shared/infrastructure/database.js';
+import { type Db, rejectRemovedAccount } from '../../shared/infrastructure/database.js';
 import type { Report, ReportRepository, ReportRequest } from '../application/ports.js';
 
 // The worker applies the same limit to the results.
@@ -16,7 +16,8 @@ export class KyselyReportRepository implements ReportRepository {
     await this.db
       .insertInto('app.report_requests')
       .values({ id: request.id, user_id: request.userId, requested_at: request.requestedAt })
-      .execute();
+      .execute()
+      .catch(rejectRemovedAccount);
   }
 
   async find(userId: string, id: string): Promise<Report | null> {

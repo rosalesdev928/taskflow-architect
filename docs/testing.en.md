@@ -10,7 +10,7 @@ Last full run: December 29, 2026.
 | ---------------- | ------------ | -------------------------- | --------------------------- |
 | Contracts        | 22           | Vitest                     | Nothing                     |
 | API, unit        | 48           | Vitest                     | Nothing                     |
-| API, integration | 127          | Vitest and Testcontainers  | Docker                      |
+| API, integration | 128          | Vitest and Testcontainers  | Docker                      |
 | Worker           | 48           | pytest and Testcontainers  | Docker and the compiled API |
 | Frontend         | 77           | Vitest and Testing Library | Nothing                     |
 | Black box        | 85           | pytest                     | The running system          |

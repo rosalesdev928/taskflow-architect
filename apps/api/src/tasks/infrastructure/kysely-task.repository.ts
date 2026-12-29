@@ -1,7 +1,12 @@
 import { type Selectable, sql } from 'kysely';
 import pg from 'pg';
 import { AppError } from '../../shared/domain/app-error.js';
-import { type Database, type Db, lockForUser } from '../../shared/infrastructure/database.js';
+import {
+  type Database,
+  type Db,
+  lockForUser,
+  rejectRemovedAccount,
+} from '../../shared/infrastructure/database.js';
 import type {
   Idempotency,
   InsertResult,
@@ -30,7 +35,7 @@ export class KyselyTaskRepository implements TaskRepository {
         .onConflict((conflict) => conflict.columns(['user_id', 'idempotency_key']).doNothing())
         .returning('id')
         .executeTakeFirst()
-        .catch(rejectUnknownProject);
+        .catch(explainRejection);
       if (inserted || !idempotency) return { task, created: true };
 
       const original = await this.db
@@ -167,7 +172,7 @@ export class KyselyTaskRepository implements TaskRepository {
       .where('user_id', '=', user_id)
       .where('version', '=', expectedVersion)
       .executeTakeFirst()
-      .catch(rejectUnknownProject);
+      .catch(explainRejection);
     return result.numUpdatedRows === 1n;
   }
 
@@ -183,11 +188,11 @@ export class KyselyTaskRepository implements TaskRepository {
 }
 
 /** The database is the one that knows, even if the project is deleted at this moment. */
-function rejectUnknownProject(error: unknown): never {
+function explainRejection(error: unknown): never {
   if (error instanceof pg.DatabaseError && error.constraint === 'tasks_project_fkey') {
     throw new AppError('invalid', 'The project does not exist');
   }
-  throw error;
+  return rejectRemovedAccount(error);
 }
 
 function toRow(task: Task) {

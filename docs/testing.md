@@ -10,7 +10,7 @@
 | ---------------- | ---------- | ------------------------ | ------------------------- |
 | Contratos        | 22         | Vitest                   | Nada                      |
 | API, unitarias   | 48         | Vitest                   | Nada                      |
-| API, integración | 127        | Vitest y Testcontainers  | Docker                    |
+| API, integración | 128        | Vitest y Testcontainers  | Docker                    |
 | Worker           | 48         | pytest y Testcontainers  | Docker y la API compilada |
 | Frontend         | 77         | Vitest y Testing Library | Nada                      |
 | Caja negra       | 85         | pytest                   | El sistema en marcha      |

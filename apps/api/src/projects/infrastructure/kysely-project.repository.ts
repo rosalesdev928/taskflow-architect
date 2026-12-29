@@ -1,5 +1,10 @@
 import { type Selectable, sql } from 'kysely';
-import { type Database, type Db, lockForUser } from '../../shared/infrastructure/database.js';
+import {
+  type Database,
+  type Db,
+  lockForUser,
+  rejectRemovedAccount,
+} from '../../shared/infrastructure/database.js';
 import type { ProjectRepository } from '../application/projects.js';
 import type { Project } from '../domain/project.js';
 
@@ -14,7 +19,9 @@ export class KyselyProjectRepository implements ProjectRepository {
         INSERT INTO app.projects (id, user_id, name, color, created_at)
         SELECT ${id}::uuid, ${userId}::uuid, ${name}, ${color}, ${createdAt}::timestamptz
         WHERE (SELECT count(*) FROM app.projects WHERE user_id = ${userId}::uuid) < ${limit}
-      `.execute(tx);
+      `
+        .execute(tx)
+        .catch(rejectRemovedAccount);
       return result.numAffectedRows === 1n;
     });
   }

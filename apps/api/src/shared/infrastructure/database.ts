@@ -5,6 +5,7 @@ import type { ProjectColor } from '../../projects/domain/project.js';
 import type { Activity } from '../../tasks/domain/activity.js';
 import type { ChecklistItem, TaskPriority, TaskStatus } from '../../tasks/domain/task.js';
 import type { EventEnvelope } from '../application/events.js';
+import { AppError } from '../domain/app-error.js';
 
 export interface Database {
   'app.users': { id: string; email: string; password_hash: string; created_at: Date };
@@ -106,4 +107,12 @@ export function createDb(config: AppConfig['db'], onConnectionError: (error: Err
 /** Makes the transactions of a user that take this lock run one after another. */
 export async function lockForUser(tx: Db, userId: string): Promise<void> {
   await sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))`.execute(tx);
+}
+
+/** For what a user creates: their token outlives an account that was removed. */
+export function rejectRemovedAccount(error: unknown): never {
+  if (error instanceof pg.DatabaseError && error.constraint?.endsWith('_user_id_fkey')) {
+    throw new AppError('unauthorized', 'The account no longer exists');
+  }
+  throw error;
 }
