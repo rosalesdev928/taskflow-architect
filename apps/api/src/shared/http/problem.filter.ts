@@ -26,29 +26,36 @@ interface Failure {
 /** Turns every error into an RFC 9457 problem document. */
 @Catch()
 export class ProblemFilter implements ExceptionFilter {
-  private readonly logger = new Logger(ProblemFilter.name);
-
   catch(exception: unknown, host: ArgumentsHost): void {
-    const request = host.switchToHttp().getRequest<FastifyRequest>();
-    const reply = host.switchToHttp().getResponse<FastifyReply>();
-    const { status, ...extra } = describe(exception);
-    if (status >= 500) {
-      const trace = exception instanceof Error ? exception.stack : String(exception);
-      this.logger.error({ msg: 'request failed', requestId: request.id, trace });
-    }
-    reply
-      .status(status)
-      .header('content-type', 'application/problem+json')
-      .send(
-        JSON.stringify({
-          type: 'about:blank',
-          title: STATUS_CODES[status] ?? 'Error',
-          status,
-          ...extra,
-          requestId: request.id,
-        }),
-      );
+    const http = host.switchToHttp();
+    sendProblem(exception, http.getRequest<FastifyRequest>(), http.getResponse<FastifyReply>());
   }
+}
+
+const logger = new Logger('Problem');
+
+export function sendProblem(
+  exception: unknown,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): void {
+  const { status, ...extra } = describe(exception);
+  if (status >= 500) {
+    const trace = exception instanceof Error ? exception.stack : String(exception);
+    logger.error({ msg: 'request failed', requestId: request.id, trace });
+  }
+  reply
+    .status(status)
+    .header('content-type', 'application/problem+json')
+    .send(
+      JSON.stringify({
+        type: 'about:blank',
+        title: STATUS_CODES[status] ?? 'Error',
+        status,
+        ...extra,
+        requestId: request.id,
+      }),
+    );
 }
 
 function describe(exception: unknown): Failure {

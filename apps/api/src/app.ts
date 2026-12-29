@@ -10,6 +10,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { appModule } from './app.module.js';
 import type { AppConfig } from './config.js';
+import { sendProblem } from './shared/http/problem.filter.js';
 
 const NEST_LEVELS: LogLevel[] = ['fatal', 'error', 'warn', 'log'];
 
@@ -17,6 +18,8 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
   const adapter = new FastifyAdapter({
     logger: { level: config.logLevel },
     bodyLimit: 64 * 1024,
+    // Malformed URLs fail before they reach Nest and its filters.
+    frameworkErrors: sendProblem,
     trustProxy: config.trustedProxies.length > 0 ? config.trustedProxies : false,
     genReqId: (request: IncomingMessage) => {
       const received = request.headers['x-request-id'];
