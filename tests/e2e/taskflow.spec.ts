@@ -51,7 +51,9 @@ test('a user manages tasks and gets a report computed by the worker', async ({ p
   await task(page, 'Preparar informe')
     .getByRole('button', { name: /^Completar/ })
     .click();
-  await expect(column(page, 'Completadas').getByText('Preparar informe')).toBeVisible();
+  await expect(
+    column(page, 'Completadas').getByRole('heading', { name: 'Preparar informe' }),
+  ).toBeVisible();
 
   await page.getByRole('link', { name: 'Resumen' }).click();
   // Reports may miss the last seconds, so ask again until the numbers arrive.
@@ -106,14 +108,16 @@ test('an edit made on an old version is not saved silently', async ({ page, cont
   await task(otherTab, 'Original')
     .getByRole('button', { name: /^Empezar/ })
     .click();
-  await expect(column(otherTab, 'En progreso').getByText('Original')).toBeVisible();
+  await expect(
+    column(otherTab, 'En progreso').getByRole('heading', { name: 'Original' }),
+  ).toBeVisible();
 
   const form = page.getByRole('dialog', { name: 'Editar tarea' });
   await form.getByLabel('Título').fill('Editada');
   await form.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(form.getByText('Esta tarea cambió desde otro lugar')).toBeVisible();
   await form.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(column(page, 'En progreso').getByText('Editada')).toBeVisible();
+  await expect(column(page, 'En progreso').getByRole('heading', { name: 'Editada' })).toBeVisible();
 });
 
 test('users do not see the tasks of others', async ({ page, browser }) => {
@@ -159,9 +163,13 @@ test('a task is dragged to another column', async ({ page, isMobile }) => {
   await page.mouse.move(target.x + target.width / 2, target.y + 200, { steps: 10 });
   await page.mouse.up();
 
-  await expect(column(page, 'En progreso').getByText('Arrastrada')).toBeVisible();
+  await expect(
+    column(page, 'En progreso').getByRole('heading', { name: 'Arrastrada' }),
+  ).toBeVisible();
   await page.reload();
-  await expect(column(page, 'En progreso').getByText('Arrastrada')).toBeVisible();
+  await expect(
+    column(page, 'En progreso').getByRole('heading', { name: 'Arrastrada' }),
+  ).toBeVisible();
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -181,7 +189,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await task(page, 'Terminada')
       .getByRole('button', { name: /^Completar/ })
       .click();
-    await expect(column(page, 'Completadas').getByText('Terminada')).toBeVisible();
+    await expect(
+      column(page, 'Completadas').getByRole('heading', { name: 'Terminada' }),
+    ).toBeVisible();
     await check('board');
     await open(page, 'Pendiente');
     await page.getByLabel('Etiquetas').fill('diseño');

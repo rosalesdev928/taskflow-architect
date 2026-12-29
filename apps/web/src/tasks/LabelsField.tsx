@@ -2,7 +2,14 @@ import { X } from 'lucide-react';
 import { type KeyboardEvent, useId, useState } from 'react';
 import { Label } from './labels';
 
-export const MAX_LABELS = 5;
+const MAX_LABELS = 5;
+
+/** Ignores blanks, repeated labels and those over the limit. */
+export function addLabel(labels: string[], text: string): string[] {
+  const name = text.trim();
+  const isKnown = labels.some((label) => label.toLowerCase() === name.toLowerCase());
+  return name && !isKnown && labels.length < MAX_LABELS ? [...labels, name] : labels;
+}
 
 interface LabelsFieldProps {
   labels: string[];
@@ -14,17 +21,11 @@ export function LabelsField({ labels, onChange }: LabelsFieldProps) {
   const [text, setText] = useState('');
   const isFull = labels.length >= MAX_LABELS;
 
-  function add() {
-    const name = text.trim();
-    setText('');
-    const isNew = !labels.some((label) => label.toLowerCase() === name.toLowerCase());
-    if (name && isNew && !isFull) onChange([...labels, name]);
-  }
-
   function onKeyDown(event: KeyboardEvent) {
     if ((event.key === 'Enter' && text.trim()) || event.key === ',') {
       event.preventDefault();
-      add();
+      onChange(addLabel(labels, text));
+      setText('');
     }
   }
 
@@ -53,6 +54,8 @@ export function LabelsField({ labels, onChange }: LabelsFieldProps) {
       )}
       <input
         id={id}
+        // The form also saves the text that was not confirmed with Enter.
+        name="label"
         value={text}
         maxLength={30}
         autoComplete="off"
@@ -60,8 +63,6 @@ export function LabelsField({ labels, onChange }: LabelsFieldProps) {
         aria-describedby={`${id}-hint`}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
-        // Text left here would be lost when saving.
-        onBlur={add}
       />
       <p className="field-hint" id={`${id}-hint`}>
         {isFull ? `Llegaste al máximo de ${MAX_LABELS}.` : 'Pulsa Enter para agregar cada una.'}

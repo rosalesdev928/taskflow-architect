@@ -14,7 +14,7 @@ import { describeError, formatDateTime, rejectedField } from '../format';
 import { hasStatus } from '../http';
 import { useNotify } from '../notify';
 import { ErrorNotice, Field } from '../ui';
-import { LabelsField } from './LabelsField';
+import { addLabel, LabelsField } from './LabelsField';
 import { PRIORITIES, STATUS_LABELS } from './labels';
 import { useCreateTask } from './useCreateTask';
 import { useTaskCache } from './useTaskCache';
@@ -55,7 +55,7 @@ export function TaskDialog({ task, onClose }: TaskDialogProps) {
       description: String(data.get('description')).trim(),
       priority: data.get('priority') as TaskPriority,
       dueDate: String(data.get('dueDate')) || null,
-      labels,
+      labels: addLabel(labels, String(data.get('label'))),
     };
     setUntitled(content.title === '');
     if (content.title === '') form.querySelector('input')?.focus();

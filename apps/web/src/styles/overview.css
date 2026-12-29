@@ -120,11 +120,11 @@
   right: 0;
 }
 
-.bars:has(.bar:hover) .bar:not(:hover) .bar-day {
+.bars:has(.bar:hover) .bar .bar-day {
   display: none;
 }
 
-.bar:hover .bar-day {
+.bars:has(.bar:hover) .bar:hover .bar-day {
   display: block;
 }
 
