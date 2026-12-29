@@ -40,7 +40,7 @@ export function ChecklistField({ steps, onChange }: ChecklistFieldProps) {
       </label>
       {steps.length > 0 && (
         <>
-          <progress value={done} max={steps.length} aria-label="Pasos completados" />
+          <progress value={done} max={steps.length} aria-hidden="true" />
           <ul className="steps">
             {steps.map((step, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: two steps can be equal, and none has state.
