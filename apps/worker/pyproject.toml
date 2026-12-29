@@ -1,0 +1,43 @@
+[project]
+name = "taskflow-worker"
+version = "0.1.0"
+description = "Builds task metrics and reports from TaskFlow events"
+requires-python = ">=3.14"
+dependencies = [
+    "pika>=1.5.2",
+    "psycopg[binary]>=3.3.11",
+    "pydantic>=2.14.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S", "PT", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["testcontainers.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs Docker and the compiled API migrations"]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "testcontainers>=4.16.0",
+]
