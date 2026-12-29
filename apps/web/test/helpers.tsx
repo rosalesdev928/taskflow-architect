@@ -1,6 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import type { Task } from '../src/api';
+import type { Report, Task } from '../src/api';
 
 export interface ApiCall {
   method: string;
@@ -78,6 +78,15 @@ export const task = (changes: Partial<Task> = {}): Task => ({
   createdAt: '2026-12-01T15:00:00.000Z',
   updatedAt: '2026-12-01T15:00:00.000Z',
   completedAt: null,
+  ...changes,
+});
+
+export const report = (changes: Partial<Report> = {}): Report => ({
+  id: 'report-1',
+  status: 'pending',
+  requestedAt: '2026-12-01T15:00:00.000Z',
+  generatedAt: null,
+  metrics: null,
   ...changes,
 });
 

@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { AuthScreen } from './auth/AuthScreen';
 import { describeError } from './format';
 import { ApiError, UNREACHABLE } from './http';
+import { ReportPanel } from './reports/ReportPanel';
 import { logout, restoreSession, useSession } from './session';
 import { TasksPanel } from './tasks/TasksPanel';
 import { ErrorNotice } from './ui';
@@ -68,6 +69,7 @@ function Workspace() {
         {signOut.isError && (
           <ErrorNotice>No pudimos cerrar tu sesión. {describeError(signOut.error)}</ErrorNotice>
         )}
+        <ReportPanel />
         <TasksPanel />
       </main>
     </>

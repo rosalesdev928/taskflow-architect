@@ -20,6 +20,14 @@ export interface TaskPage {
   nextCursor: string | null;
 }
 
+export interface Report {
+  id: string;
+  status: 'pending' | 'completed' | 'failed';
+  requestedAt: string;
+  generatedAt: string | null;
+  metrics: { pending: number; completed: number; avgResolutionSeconds: number | null } | null;
+}
+
 export function listTasks(
   status: TaskStatus | null,
   cursor: string | null,
@@ -48,3 +56,8 @@ export const changeTaskStatus = ({ id, version }: Task, status: TaskStatus): Pro
 
 export const deleteTask = (id: string): Promise<void> =>
   request(`/tasks/${id}`, { method: 'DELETE' });
+
+export const requestReport = (): Promise<Report> => request('/reports', { method: 'POST' });
+
+export const getReport = (id: string, signal: AbortSignal): Promise<Report> =>
+  request(`/reports/${id}`, { signal });
