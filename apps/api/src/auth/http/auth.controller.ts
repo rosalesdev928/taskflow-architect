@@ -43,9 +43,11 @@ export class AuthController {
   @ApiOkResponse({ type: SessionResponse, description: 'Also sets the refresh cookie' })
   @ApiUnauthorizedResponse()
   async login(
+    @Req() request: FastifyRequest,
     @Body() body: LoginDto,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<SessionResponse> {
+    this.assertTrustedOrigin(request);
     return this.respond(reply, await this.loginUser.execute(body.email, body.password));
   }
 
@@ -80,7 +82,10 @@ export class AuthController {
     reply.clearCookie(REFRESH_COOKIE, this.cookieOptions());
   }
 
-  /** The cookie travels on its own, so browsers must come from a known site. */
+  /**
+   * Browsers send and store the cookie on their own, so requests that use or
+   * set it must come from a known site.
+   */
   private assertTrustedOrigin(request: FastifyRequest): void {
     const { origin } = request.headers;
     if (origin && !this.config.webOrigins.includes(origin)) {
