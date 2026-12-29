@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 import pytest
-from jsonschema import Draft202012Validator, ValidationError
+from jsonschema import Draft202012Validator
 
 from api import BASE_URL, Json, documented_responses, operations
 
@@ -31,11 +31,6 @@ PARAMETERS = [
     pytest.param(
         parameter["schema"],
         id=f"{method} {path} {parameter['name']}",
-        marks=pytest.mark.xfail(
-            raises=ValidationError, reason="limit is a number but is documented as an object"
-        )
-        if (path, parameter["name"]) == ("/api/v1/tasks", "limit")
-        else (),
     )
     for (method, path), operation in operations().items()
     for parameter in operation["parameters"]
@@ -97,17 +92,9 @@ def test_registration_limits(
     [
         ("post", "/api/v1/tasks"),
         ("get", "/api/v1/tasks/{id}"),
-        *(
-            pytest.param(
-                *case,
-                marks=pytest.mark.xfail(raises=AssertionError, reason="400 is not documented"),
-            )
-            for case in (
-                ("post", "/api/v1/auth/register"),
-                ("post", "/api/v1/auth/login"),
-                ("get", "/api/v1/reports/{id}"),
-            )
-        ),
+        ("post", "/api/v1/auth/register"),
+        ("post", "/api/v1/auth/login"),
+        ("get", "/api/v1/reports/{id}"),
     ],
 )
 def test_validation_errors_are_documented(user: httpx.Client, method: str, path: str) -> None:
@@ -121,18 +108,13 @@ def test_parameter_defaults_match_their_schema(schema: dict[str, Any]) -> None:
     Draft202012Validator(schema).validate(schema["default"])
 
 
-PROXY_ERROR = pytest.mark.xfail(
-    raises=AssertionError, reason="the proxy answers with its own HTML page"
-)
-
-
 @pytest.mark.parametrize(
     ("path", "content", "status"),
     [
         pytest.param("/tasks", b"{", 400, id="malformed JSON"),
         pytest.param("/unknown", b"{}", 404, id="unknown route"),
-        pytest.param("/tasks", b" " * 100_000, 413, id="body too large", marks=PROXY_ERROR),
-        pytest.param("/tasks/%00", b"{}", 400, id="malformed URL", marks=PROXY_ERROR),
+        pytest.param("/tasks", b" " * 100_000, 413, id="body too large"),
+        pytest.param("/tasks/%00", b"{}", 400, id="malformed URL"),
     ],
 )
 def test_errors_outside_the_handlers_keep_the_format(

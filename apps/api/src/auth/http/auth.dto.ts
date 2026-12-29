@@ -8,7 +8,7 @@ const NormalizeEmail = () =>
 // The two classes repeat fields on purpose: class-validator drops inherited
 // rules when a subclass declares the same property again.
 export class RegisterDto {
-  @ApiProperty({ example: 'ana@example.com', maxLength: 254 })
+  @ApiProperty({ format: 'email', example: 'ana@example.com', maxLength: 254 })
   @NormalizeEmail()
   @IsEmail()
   @MaxLength(254)
@@ -23,7 +23,7 @@ export class RegisterDto {
 }
 
 export class LoginDto {
-  @ApiProperty({ example: 'ana@example.com', maxLength: 254 })
+  @ApiProperty({ format: 'email', example: 'ana@example.com', maxLength: 254 })
   @NormalizeEmail()
   @IsEmail()
   @MaxLength(254)
@@ -47,6 +47,6 @@ export class SessionResponse {
   @ApiProperty()
   accessToken!: string;
 
-  @ApiProperty({ description: 'Seconds until the access token expires' })
+  @ApiProperty({ type: 'integer', description: 'Seconds until the access token expires' })
   expiresIn!: number;
 }

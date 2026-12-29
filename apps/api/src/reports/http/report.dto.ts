@@ -2,10 +2,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { Report } from '../application/ports.js';
 
 export class ReportMetricsResponse {
-  @ApiProperty({ description: 'Tasks that are not completed' })
+  @ApiProperty({ type: 'integer', description: 'Tasks that are not completed' })
   pending!: number;
 
-  @ApiProperty()
+  @ApiProperty({ type: 'integer' })
   completed!: number;
 
   @ApiProperty({ type: Number, nullable: true, description: 'Null without completed tasks' })

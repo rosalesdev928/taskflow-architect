@@ -22,6 +22,7 @@ import {
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiParam,
   ApiTags,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
@@ -60,7 +61,11 @@ export class TasksController {
   ) {}
 
   @Post()
-  @ApiHeader({ name: 'Idempotency-Key', required: false })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    schema: { type: 'string', maxLength: 128 },
+  })
   @ApiCreatedResponse({ type: TaskResponse })
   @ApiOkResponse({ type: TaskResponse, description: 'Repeated request; original task' })
   @ApiUnprocessableEntityResponse({ description: 'The key was used for a different task' })
@@ -99,6 +104,7 @@ export class TasksController {
   }
 
   @Get(':id')
+  @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOkResponse({ type: TaskResponse })
   @ApiNotFoundResponse()
   async get(
@@ -109,6 +115,7 @@ export class TasksController {
   }
 
   @Patch(':id')
+  @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOkResponse({ type: TaskResponse })
   @ApiNotFoundResponse()
   @ApiConflictResponse({ description: 'Stale version' })
@@ -123,6 +130,7 @@ export class TasksController {
   }
 
   @Patch(':id/status')
+  @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOkResponse({ type: TaskResponse })
   @ApiNotFoundResponse()
   @ApiConflictResponse({ description: 'Stale version or transition not allowed' })
@@ -135,6 +143,7 @@ export class TasksController {
   }
 
   @Delete(':id')
+  @ApiParam({ name: 'id', format: 'uuid' })
   @HttpCode(204)
   @ApiNoContentResponse()
   @ApiNotFoundResponse()

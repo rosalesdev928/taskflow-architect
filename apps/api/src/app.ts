@@ -7,9 +7,10 @@ import helmet from '@fastify/helmet';
 import { ConsoleLogger, type LogLevel, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import { appModule } from './app.module.js';
 import type { AppConfig } from './config.js';
+import { createOpenApi } from './shared/http/openapi.js';
 import { sendProblem } from './shared/http/problem.filter.js';
 import { correlation } from './shared/infrastructure/correlation.js';
 
@@ -65,12 +66,6 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
   );
   app.enableShutdownHooks();
 
-  const document = new DocumentBuilder()
-    .setTitle('TaskFlow API')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .addCookieAuth('refresh_token')
-    .build();
-  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, document));
+  SwaggerModule.setup('api/docs', app, createOpenApi(app));
   return app;
 }

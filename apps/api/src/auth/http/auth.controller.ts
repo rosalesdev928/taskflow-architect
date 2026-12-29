@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCookieAuth,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
@@ -36,6 +38,7 @@ export class AuthController {
   ) {}
 
   @Post('register')
+  @ApiBadRequestResponse()
   @ApiCreatedResponse({ type: UserResponse })
   @ApiConflictResponse({ description: 'The email is already registered' })
   register(@Body() body: RegisterDto): Promise<UserResponse> {
@@ -43,6 +46,8 @@ export class AuthController {
   }
 
   @Post('login')
+  @ApiForbiddenResponse({ description: 'Origin not allowed' })
+  @ApiBadRequestResponse()
   @HttpCode(200)
   @ApiOkResponse({ type: SessionResponse, description: 'Also sets the refresh cookie' })
   @ApiUnauthorizedResponse()
@@ -60,6 +65,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @ApiForbiddenResponse({ description: 'Origin not allowed' })
   @HttpCode(200)
   @RateLimit('default')
   @ApiCookieAuth()
@@ -77,6 +83,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @ApiForbiddenResponse({ description: 'Origin not allowed' })
   @HttpCode(204)
   @RateLimit('default')
   @ApiCookieAuth()

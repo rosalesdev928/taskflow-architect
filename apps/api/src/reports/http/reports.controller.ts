@@ -1,9 +1,11 @@
 import { Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiParam,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -25,7 +27,11 @@ export class ReportsController {
 
   @Post()
   @HttpCode(202)
-  @ApiAcceptedResponse({ type: ReportResponse, description: 'Poll the Location header' })
+  @ApiAcceptedResponse({
+    type: ReportResponse,
+    description: 'Poll the Location header',
+    headers: { Location: { schema: { type: 'string' } } },
+  })
   async request(
     @UserId() userId: string,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -36,6 +42,8 @@ export class ReportsController {
   }
 
   @Get(':id')
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiBadRequestResponse()
   @ApiOkResponse({ type: ReportResponse })
   @ApiNotFoundResponse()
   async get(

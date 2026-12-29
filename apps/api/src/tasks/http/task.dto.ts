@@ -36,7 +36,11 @@ export class CreateTaskDto {
 }
 
 class VersionedDto {
-  @ApiProperty({ minimum: 1, description: 'The version last read; a stale one gets a 409' })
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'The version last read; a stale one gets a 409',
+  })
   @IsInt()
   @Min(1)
   version!: number;
@@ -71,14 +75,14 @@ export class ListTasksDto {
   @IsIn(TASK_STATUSES)
   status?: TaskStatus;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 20 })
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 100, default: 20 })
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(100)
   limit = 20;
 
-  @ApiPropertyOptional({ description: 'nextCursor of the previous page' })
+  @ApiPropertyOptional({ maxLength: 200, description: 'nextCursor of the previous page' })
   @IfPresent()
   @IsString()
   @MaxLength(200)
@@ -98,7 +102,7 @@ export class TaskResponse {
   @ApiProperty({ enum: TASK_STATUSES })
   status!: TaskStatus;
 
-  @ApiProperty()
+  @ApiProperty({ type: 'integer' })
   version!: number;
 
   @ApiProperty({ format: 'date-time' })

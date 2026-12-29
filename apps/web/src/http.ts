@@ -46,6 +46,8 @@ export async function send<T>(path: string, options: RequestOptions = {}): Promi
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
+  // Gateway errors: the proxy is up, but the API is not.
+  if (response.status >= 502 && response.status <= 504) return new ApiError(UNREACHABLE);
   // The API always answers with a problem document; anything else comes from a proxy.
   if (!response.headers.get('content-type')?.includes('application/problem+json')) {
     return new ApiError(response.status >= 500 ? UNREACHABLE : response.status);
