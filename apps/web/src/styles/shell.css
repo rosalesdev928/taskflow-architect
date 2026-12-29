@@ -46,6 +46,8 @@
 }
 
 .projects {
+  /* Keeps its hidden texts inside; otherwise they make the whole page wider. */
+  position: relative;
   display: flex;
   flex: 1 0 100%;
   order: 1;

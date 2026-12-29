@@ -182,6 +182,21 @@ test('tasks are dragged to another column and to another place', async ({ page, 
   await expect(titles('En progreso')).toHaveText(['Segunda']);
 });
 
+test('many projects do not make the page wider than the screen', async ({ page }) => {
+  await signUp(page);
+  for (const name of ['Operaciones', 'Seguridad', 'Tienda en línea']) {
+    await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+    await page.getByLabel('Nombre').fill(name);
+    await page.getByRole('button', { name: 'Crear proyecto' }).click();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+  const extra = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(extra).toBe(0);
+  await expect(page.getByRole('link', { name: 'Resumen' })).toBeInViewport();
+});
+
 test('a project groups its tasks, which stay when it is deleted', async ({ page }) => {
   await signUp(page);
   await createTask(page, 'Sin proyecto');
