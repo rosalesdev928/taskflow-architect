@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { Task } from '../src/api';
@@ -18,6 +18,14 @@ const page = (...items: ReturnType<typeof task>[]) => json({ items, nextCursor: 
 const click = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
 const quickAdd = () => screen.findByLabelText('Agregar una tarea pendiente');
 const dialog = () => within(screen.getByRole('dialog'));
+/** An answer that arrives when the test says so. */
+function later() {
+  let send = (_: Response) => {};
+  const response = new Promise<Response>((resolve) => {
+    send = resolve;
+  });
+  return { response, send: (answer: Response) => act(async () => send(answer)) };
+}
 
 let api: ReturnType<typeof fakeApi>;
 beforeEach(() => {
@@ -61,6 +69,26 @@ describe('list', () => {
     await click('Reintentar');
 
     await screen.findByText('Segunda');
+  });
+
+  test('after a failure loading more, a new task does not take the focus', async () => {
+    let items = [task()];
+    api.on('GET /tasks', ({ query }) => {
+      if (query.has('cursor')) return problem(429);
+      return query.get('status') === 'pending' ? json({ items, nextCursor: 'next' }) : page();
+    });
+    api.on('POST /tasks', ({ body }) => {
+      items = [task({ id: 'task-2', ...body }), ...items];
+      return json(items[0], 201);
+    });
+    await openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Cargar más' }));
+    await screen.findByText(/No pudimos cargar más tareas/);
+
+    await userEvent.type(await quickAdd(), 'Otra{Enter}');
+
+    await screen.findByRole('button', { name: 'Otra' });
+    expect(document.activeElement).toBe(await quickAdd());
   });
 
   test('filters by status', async () => {
@@ -283,6 +311,98 @@ describe('board', () => {
     expect(api.to('PATCH /tasks/task-1/place')).toHaveLength(0);
   });
 
+  test('saving again after a conflict sends only what the user changed', async () => {
+    await open();
+    await userEvent.type(dialog().getByLabelText('Título'), ' anual');
+    await userEvent.selectOptions(dialog().getByLabelText('Prioridad'), 'low');
+    current = task({ version: 2, dueDate: '2027-03-03', priority: 'high' });
+
+    await click('Guardar cambios');
+    const alert = await dialog().findByRole('alert');
+    within(alert).getByText('También cambió la prioridad: quedará lo que elegiste tú.');
+    await click('Guardar cambios');
+
+    await column('Pendientes').findByText('Preparar informe anual');
+    expect(api.to('PATCH /tasks/task-1')[1]?.body).toEqual({
+      version: 2,
+      title: 'Preparar informe anual',
+      priority: 'low',
+    });
+    expect(current.dueDate).toBe('2027-03-03');
+  });
+
+  test('an incomplete due date is not saved as no date', async () => {
+    current = task({ dueDate: '2027-03-03' });
+    await open();
+    const dueDate = dialog().getByLabelText<HTMLInputElement>('Fecha límite');
+    // What browsers report while the date is not complete. jsdom has no such state.
+    fireEvent.change(dueDate, { target: { value: '' } });
+    Object.defineProperty(dueDate, 'validity', { value: { badInput: true } });
+
+    await click('Guardar cambios');
+
+    dialog().getByText('Elige una fecha que exista.');
+    expect(document.activeElement).toBe(dueDate);
+    expect(api.to('PATCH /tasks/task-1')).toHaveLength(0);
+  });
+
+  test('a save that ends after closing leaves the next dialog alone', async () => {
+    const answer = later();
+    api.on('PATCH /tasks/task-1', () => answer.response);
+    await open();
+    await userEvent.type(dialog().getByLabelText('Título'), ' anual');
+    await click('Guardar cambios');
+    await click('Cerrar');
+    await click('Nueva tarea');
+    await userEvent.type(dialog().getByLabelText('Título'), 'Borrador');
+
+    await answer.send(json(task({ title: 'Preparar informe anual', version: 2 })));
+
+    await screen.findByText('Guardamos los cambios.');
+    dialog().getByDisplayValue('Borrador');
+  });
+
+  test('a save that fails after closing is explained', async () => {
+    const answer = later();
+    api.on('PATCH /tasks/task-1', () => answer.response);
+    await open();
+    await userEvent.type(dialog().getByLabelText('Título'), ' anual');
+    await click('Guardar cambios');
+    await click('Cerrar');
+
+    await answer.send(problem(500));
+
+    await screen.findByText(/No pudimos guardar «Preparar informe anual»/);
+  });
+
+  test('two quick moves do not undo each other on screen', async () => {
+    const saved = [task({ id: 'a', title: 'A' }), task({ id: 'b', title: 'B' })];
+    const answers = [later(), later()];
+    api.on('GET /tasks', ({ query }) =>
+      page(...saved.filter(({ status }) => status === query.get('status'))),
+    );
+    for (const [i, answer] of answers.entries()) {
+      api.on(`PATCH /tasks/${saved[i]?.id}/place`, () => answer.response);
+    }
+    const finish = (i: number) => {
+      saved[i] = { ...(saved[i] as Task), status: 'completed', version: 2 };
+      return answers[i]?.send(json(saved[i]));
+    };
+    await openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Completar «A»' }));
+    await click('Completar «B»');
+    const before = api.to('GET /tasks').length;
+
+    await finish(0);
+    await column('Completadas').findByText('B');
+    expect(api.to('GET /tasks')).toHaveLength(before);
+    await finish(1);
+
+    await waitFor(() => expect(api.to('GET /tasks').length).toBeGreaterThan(before));
+    column('Completadas').getByText('A');
+    column('Completadas').getByText('B');
+  });
+
   test('the keyboard changes the order and keeps the focus on the task', async () => {
     let tasks = [
       task({ id: 'a', title: 'A' }),
@@ -352,6 +472,20 @@ describe('board', () => {
       expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tus tareas' })),
     );
   });
+
+  test('deleting a task that was already gone takes it off the board', async () => {
+    api.on('DELETE /tasks/task-1', () => {
+      api.on('GET /tasks', () => page());
+      return problem(404);
+    });
+    await open();
+    await click('Eliminar');
+    await click('Sí, eliminar');
+
+    await dialog().findByText('Esta tarea ya no existe.');
+    await click('Cerrar');
+    await waitFor(() => expect(screen.queryByText('Preparar informe')).toBeNull());
+  });
 });
 
 describe('projects', () => {
@@ -371,6 +505,60 @@ describe('projects', () => {
     expect(api.to('POST /tasks')[0]?.body).toEqual({ title: 'Publicar', projectId: web.id });
     screen.getByRole('link', { name: 'Todos' }).click();
     await screen.findByRole('heading', { name: 'Tus tareas' });
+  });
+
+  test('changing it never shows the tasks of the previous one', async () => {
+    const other = { id: '7a1b8c1e-5d4a-4b6f-9e7a-1c2d3e4f5a6b', name: 'Api', color: 'red' };
+    api.on('GET /projects', () => json({ items: [web, other] }));
+    api.on('GET /tasks', ({ query }) =>
+      query.get('projectId') === other.id
+        ? later().response
+        : page(...(query.get('status') === 'pending' ? [task({ projectId: web.id })] : [])),
+    );
+    await openApp(`#tablero/${web.id}`);
+    await screen.findByText('Preparar informe');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Api' }));
+    await screen.findByRole('heading', { name: 'Api' });
+
+    expect(screen.queryByText('Preparar informe')).toBeNull();
+    expect(screen.queryByText(/Nada pendiente/)).toBeNull();
+    expect(screen.getAllByText('Cargando tareas…')).toHaveLength(3);
+  });
+
+  test('a failure loading them is shown and can be retried', async () => {
+    api.on('GET /projects', () => problem(429));
+    await openApp();
+    await screen.findByText(/No pudimos cargar tus proyectos/);
+
+    api.on('GET /projects', () => json({ items: [web] }));
+    await click('Reintentar');
+
+    await screen.findByRole('link', { name: 'Web' });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  test('editing a task keeps a project that this window did not know yet', async () => {
+    api.on('GET /projects', () => json({ items: [{ ...web, id: 'another', name: 'Api' }] }));
+    api.on('GET /tasks', ({ query }) =>
+      page(...(query.get('status') === 'pending' ? [task({ projectId: web.id })] : [])),
+    );
+    api.on('PATCH /tasks/task-1', ({ body }) => json(task({ ...body, version: 2 })));
+    await openApp();
+    await screen.findByRole('link', { name: 'Api' });
+    api.on('GET /projects', () => json({ items: [web] }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Preparar informe' }));
+
+    await dialog().findByRole('option', { name: 'Web' });
+    expect(dialog().getByLabelText<HTMLSelectElement>('Proyecto').value).toBe(web.id);
+    await userEvent.type(dialog().getByLabelText('Título'), ' anual');
+    await click('Guardar cambios');
+
+    await screen.findByText('Guardamos los cambios.');
+    expect(api.to('PATCH /tasks/task-1')[0]?.body).toEqual({
+      version: 1,
+      title: 'Preparar informe anual',
+    });
   });
 
   test('one that no longer exists shows every task', async () => {

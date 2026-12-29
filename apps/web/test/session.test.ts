@@ -97,6 +97,8 @@ test('gives up after several conflicts without ending the session', async () => 
 
   await waitFor(() => expect(state.current.status).toBe('unavailable'), { timeout: 4000 });
   expect(api.to('POST /auth/refresh')).toHaveLength(5);
+  // Not the 409: whoever made the request would take it for a conflict of its own.
+  expect(state.current).toMatchObject({ error: { status: 0 } });
 });
 
 test('a rejected refresh ends the session', async () => {

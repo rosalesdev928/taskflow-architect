@@ -14,6 +14,8 @@ export const es = {
     save: 'Guardar cambios',
     saving: 'Guardando…',
     saved: 'Guardamos los cambios.',
+    notSaved: (name: string) => `No pudimos guardar «${name}».`,
+    notRemoved: (name: string) => `No pudimos eliminar «${name}».`,
     loading: 'Cargando…',
   },
   session: {
@@ -58,6 +60,7 @@ export const es = {
   projects: {
     title: 'Proyectos',
     all: 'Todos',
+    loadFailed: 'No pudimos cargar tus proyectos.',
     create: 'Nuevo proyecto',
     edit: 'Editar proyecto',
     submit: 'Crear proyecto',
@@ -126,7 +129,8 @@ export const es = {
     missing: 'Esta tarea ya no existe.',
     saveMissing: 'Esta tarea ya no existe. Copia lo que necesites antes de cerrar.',
     saveConflict:
-      'Esta tarea cambió desde otro lugar y no guardamos tu edición. Si guardas de nuevo, reemplazarás esta versión:',
+      'Esta tarea cambió desde otro lugar y no guardamos tu edición. Si guardas de nuevo, aplicaremos tus cambios sobre esta versión:',
+    saveOverlap: (fields: string) => `También cambió ${fields}: quedará lo que elegiste tú.`,
     saveConflictUnknown:
       'Esta tarea cambió desde otro lugar y no pudimos cargar su versión actual. Guarda de nuevo para volver a consultarla.',
     createdOn: (date: string) => `Creada el ${date}`,

@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { useNotify } from '../notify';
 import { TASKS_KEY } from '../tasks/useTaskCache';
 import { DeleteButton, Dialog, ErrorNotice, Field } from '../ui';
+import { useIsMounted } from '../useIsMounted';
 import { PROJECT_COLORS, PROJECTS_KEY } from './useProjects';
 
 interface ProjectDialogProps {
@@ -17,9 +18,17 @@ interface ProjectDialogProps {
   onDeleted: () => void;
 }
 
+const describe = (error: unknown): string =>
+  hasStatus(error, 409)
+    ? t.projects.tooMany
+    : hasStatus(error, 404)
+      ? t.projects.missing
+      : describeError(error);
+
 export function ProjectDialog({ project, onClose, onSaved, onDeleted }: ProjectDialogProps) {
   const client = useQueryClient();
   const notify = useNotify();
+  const isMounted = useIsMounted();
   const [unnamed, setUnnamed] = useState(false);
   const refresh = () => client.invalidateQueries({ queryKey: PROJECTS_KEY });
 
@@ -28,7 +37,10 @@ export function ProjectDialog({ project, onClose, onSaved, onDeleted }: ProjectD
     onSuccess: async (saved) => {
       await refresh();
       notify(project ? t.common.saved : t.projects.created(saved.name));
-      onSaved(saved);
+      if (isMounted()) onSaved(saved);
+    },
+    onError: (error, { name }) => {
+      if (!isMounted()) notify(`${t.common.notSaved(name)} ${describe(error)}`, true);
     },
   });
 
@@ -76,15 +88,7 @@ export function ProjectDialog({ project, onClose, onSaved, onDeleted }: ProjectD
           ))}
         </fieldset>
       </form>
-      {save.isError && (
-        <ErrorNotice>
-          {hasStatus(save.error, 409)
-            ? t.projects.tooMany
-            : hasStatus(save.error, 404)
-              ? t.projects.missing
-              : describeError(save.error)}
-        </ErrorNotice>
-      )}
+      {save.isError && <ErrorNotice>{describe(save.error)}</ErrorNotice>}
       <footer className="dialog-actions">
         <button
           type="submit"
@@ -96,14 +100,15 @@ export function ProjectDialog({ project, onClose, onSaved, onDeleted }: ProjectD
         </button>
         {project && (
           <DeleteButton
+            name={project.name}
             question={t.projects.removeQuestion}
+            removed={t.projects.removed(project.name)}
             missing={t.projects.missing}
             onConfirm={() => deleteProject(project.id)}
-            onDeleted={async () => {
-              await Promise.all([refresh(), client.invalidateQueries({ queryKey: [TASKS_KEY] })]);
-              notify(t.projects.removed(project.name));
-              onDeleted();
-            }}
+            refresh={() =>
+              Promise.all([refresh(), client.invalidateQueries({ queryKey: [TASKS_KEY] })])
+            }
+            onDeleted={onDeleted}
           />
         )}
       </footer>

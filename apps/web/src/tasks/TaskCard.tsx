@@ -7,8 +7,8 @@ import { DueMark, Label, PriorityMark, ProjectMark, StepsMark } from './labels';
 
 export interface TaskActions {
   open: (task: Task) => void;
-  /** After another task of that column, or first. */
-  move: (task: Task, status: TaskStatus, afterId?: string | null) => void;
+  /** After another task of that column, or first. False if that task is still moving. */
+  move: (task: Task, status: TaskStatus, afterId?: string | null) => boolean;
   /** Finds where the focus goes when the card that had it leaves its place. */
   refocus: (taskId: string) => void;
 }

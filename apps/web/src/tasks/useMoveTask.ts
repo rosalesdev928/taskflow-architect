@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { placeTask, type Task, type TaskStatus } from '../api';
 import { describeError } from '../format';
@@ -6,6 +6,8 @@ import { hasStatus } from '../http';
 import { t } from '../i18n';
 import { useNotify } from '../notify';
 import { useTaskCache } from './useTaskCache';
+
+const MOVE_KEY = ['move-task'];
 
 interface Move {
   task: Task;
@@ -16,12 +18,14 @@ interface Move {
 
 /** Moves a task at once, and puts it back if the API refuses. */
 export function useMoveTask() {
+  const client = useQueryClient();
   const cache = useTaskCache();
   const notify = useNotify();
   // A second move before the first ends would be sent with an old version.
   const moving = useRef(new Set<string>());
 
   const { mutate } = useMutation({
+    mutationKey: MOVE_KEY,
     mutationFn: ({ task, status, afterId }: Move) => placeTask(task, status, afterId),
     onMutate: async ({ task, status, afterId }) => {
       await cache.pause();
@@ -48,13 +52,16 @@ export function useMoveTask() {
     },
     onSettled: (_data, _error, { task }) => {
       moving.current.delete(task.id);
-      return cache.refresh();
+      // The last move under way refreshes: before that, the API would undo the others on screen.
+      if (client.isMutating({ mutationKey: MOVE_KEY }) === 1) return cache.refresh();
     },
   });
 
-  return (task: Task, status: TaskStatus, afterId: string | null = null) => {
-    if (moving.current.has(task.id)) return;
+  /** False if that task is still moving. */
+  return (task: Task, status: TaskStatus, afterId: string | null = null): boolean => {
+    if (moving.current.has(task.id)) return false;
     moving.current.add(task.id);
     mutate({ task, status, afterId });
+    return true;
   };
 }

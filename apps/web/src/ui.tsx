@@ -11,6 +11,8 @@ import {
 import { describeError } from './format';
 import { hasStatus } from './http';
 import { t } from './i18n';
+import { useNotify } from './notify';
+import { useIsMounted } from './useIsMounted';
 
 export function Brand() {
   return (
@@ -122,18 +124,46 @@ export function Dialog({ title, children, onClose, isSmall = false }: DialogProp
 }
 
 interface DeleteButtonProps {
+  name: string;
   question: string;
+  /** What to say once it is deleted. */
+  removed: string;
   /** What to say when it was already deleted elsewhere. */
   missing: string;
   onConfirm: () => Promise<void>;
-  onDeleted: () => Promise<void>;
+  /** Takes it off the screen, also if it was already deleted elsewhere. */
+  refresh: () => Promise<unknown>;
+  onDeleted: () => void;
 }
 
 /** Deletes only after a second click. */
-export function DeleteButton({ question, missing, onConfirm, onDeleted }: DeleteButtonProps) {
+export function DeleteButton({
+  name,
+  question,
+  removed,
+  missing,
+  onConfirm,
+  refresh,
+  onDeleted,
+}: DeleteButtonProps) {
+  const notify = useNotify();
+  const isMounted = useIsMounted();
   const [confirming, setConfirming] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
-  const remove = useMutation({ mutationFn: onConfirm, onSuccess: onDeleted });
+  const describe = (error: unknown) => (hasStatus(error, 404) ? missing : describeError(error));
+  const remove = useMutation({
+    mutationFn: onConfirm,
+    onSuccess: async () => {
+      // First, so the focus does not go to something that is about to disappear.
+      await refresh();
+      notify(removed);
+      if (isMounted()) onDeleted();
+    },
+    onError: (error) => {
+      if (hasStatus(error, 404)) void refresh();
+      if (!isMounted()) notify(`${t.common.notRemoved(name)} ${describe(error)}`, true);
+    },
+  });
 
   useEffect(() => {
     if (confirming) cancel.current?.focus();
@@ -161,11 +191,7 @@ export function DeleteButton({ question, missing, onConfirm, onDeleted }: Delete
       <button type="button" ref={cancel} onClick={() => setConfirming(false)}>
         {t.common.cancel}
       </button>
-      {remove.isError && (
-        <ErrorNotice>
-          {hasStatus(remove.error, 404) ? missing : describeError(remove.error)}
-        </ErrorNotice>
-      )}
+      {remove.isError && <ErrorNotice>{describe(remove.error)}</ErrorNotice>}
     </div>
   );
 }

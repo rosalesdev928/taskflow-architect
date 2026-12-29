@@ -1,14 +1,20 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { createTask, type TaskContent } from '../api';
+import { describeError } from '../format';
 import { hasStatus } from '../http';
 import { t } from '../i18n';
 import { useNotify } from '../notify';
+import { useIsMounted } from '../useIsMounted';
 import { useTaskCache } from './useTaskCache';
+
+export const describeCreateError = (error: unknown): string =>
+  hasStatus(error, 422) ? t.tasks.createUnconfirmed : describeError(error);
 
 export function useCreateTask(onCreated: () => void) {
   const cache = useTaskCache();
   const notify = useNotify();
+  const isMounted = useIsMounted();
   const submission = useRef<{ content: string; key: string } | null>(null);
 
   /** Sending the same content again keeps its key: if the first try did arrive, no copy is made. */
@@ -27,10 +33,11 @@ export function useCreateTask(onCreated: () => void) {
       submission.current = null;
       cache.replace(task);
       notify(t.tasks.created(task.title));
-      onCreated();
+      if (isMounted()) onCreated();
       void cache.refresh();
     },
-    onError: (error) => {
+    onError: (error, { title }) => {
+      if (!isMounted()) notify(`${t.common.notSaved(title)} ${describeCreateError(error)}`, true);
       // The API holds this key for other content, so it can never succeed.
       if (hasStatus(error, 422)) submission.current = null;
     },

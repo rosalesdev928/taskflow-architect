@@ -103,6 +103,19 @@ test('stops polling a report that takes too long and lets the user check again',
   expect(api.to('POST /reports')).toHaveLength(1);
 });
 
+test('a report that expires while it is pending can be requested again', async () => {
+  await generate();
+  await advance(65_000);
+  api.on('GET /reports/report-1', () => problem(404));
+  click('Consultar de nuevo');
+  await advance(100);
+
+  expect(screen.queryByText(/Estamos preparando/)).toBeNull();
+  click('Generar reporte');
+  await advance(100);
+  expect(api.to('POST /reports')).toHaveLength(2);
+});
+
 test('a failure while polling stops it and can be retried', async () => {
   await generate();
   api.on('GET /reports/report-1', networkFailure);

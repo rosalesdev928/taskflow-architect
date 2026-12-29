@@ -12,7 +12,7 @@ import { logout } from './session';
 import { PRIORITIES } from './tasks/labels';
 import { TasksView } from './tasks/TasksView';
 import { ThemeSwitch } from './theme';
-import { Brand } from './ui';
+import { Brand, ErrorNotice } from './ui';
 
 const SECTIONS = [
   { hash: '#tablero', name: 'board', Icon: Kanban },
@@ -45,7 +45,8 @@ function useLocation(): { section: string; projectId: string | null } {
 export function Workspace() {
   const location = useLocation();
   const { section } = location;
-  const projects = useProjects().data;
+  const projectList = useProjects();
+  const projects = projectList.data;
   const project = projects?.find(({ id }) => id === location.projectId);
   // A project deleted from another place is ignored, once we know it is not there.
   const projectId = projects && !project ? null : location.projectId;
@@ -194,6 +195,11 @@ export function Workspace() {
             </button>
           </div>
         </header>
+        {projectList.isError && (
+          <ErrorNotice onRetry={() => void projectList.refetch()}>
+            {t.projects.loadFailed} {describeError(projectList.error)}
+          </ErrorNotice>
+        )}
         {section === '#resumen' && <Overview projectId={projectId} />}
         <TasksView
           view={section === '#resumen' ? 'none' : section === '#lista' ? 'list' : 'board'}

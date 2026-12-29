@@ -1,5 +1,5 @@
 import { useDroppable } from '@dnd-kit/core';
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { listTasks, type Task, type TaskFilters, type TaskStatus } from '../api';
 import { describeError } from '../format';
@@ -23,8 +23,16 @@ function useTaskList(filters: TaskFilters) {
     queryFn: ({ pageParam, signal }) => listTasks(filters, pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
-    // While searching, the previous results stay instead of flashing.
-    placeholderData: keepPreviousData,
+    // While searching, the previous results stay instead of flashing. Those of another
+    // project, status or priority would be wrong.
+    placeholderData: (previous, query) => {
+      const last = query?.queryKey.at(-1) as TaskFilters | undefined;
+      return last?.projectId === filters.projectId &&
+        last.status === filters.status &&
+        last.priority === filters.priority
+        ? previous
+        : undefined;
+    },
   });
 }
 
@@ -58,14 +66,16 @@ export function TaskList({
 
   function step(task: Task, index: number, direction: -1 | 1) {
     if (!tasks[index + direction]) return;
-    stepped.current = task.id;
-    actions.move(task, task.status, tasks[direction === 1 ? index + 1 : index - 2]?.id ?? null);
+    const afterId = tasks[direction === 1 ? index + 1 : index - 2]?.id ?? null;
+    if (actions.move(task, task.status, afterId)) stepped.current = task.id;
   }
 
   function loadMore() {
     if (list.isFetchingNextPage) return;
     loadedFrom.current = tasks.length;
-    void list.fetchNextPage();
+    void list.fetchNextPage().then(({ isFetchNextPageError }) => {
+      if (isFetchNextPageError) loadedFrom.current = null;
+    });
   }
 
   return (

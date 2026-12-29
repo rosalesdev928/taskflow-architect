@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { ApiError, hasStatus, type RequestOptions, send } from './http';
+import { ApiError, hasStatus, type RequestOptions, send, UNREACHABLE } from './http';
 
 export type Session =
   | { status: 'restoring' }
@@ -117,7 +117,9 @@ async function rotateToken(): Promise<void> {
     } catch (error) {
       if (hasStatus(error, 401)) endSession(true);
       // 409: another request has just rotated the cookie and the new one is about to arrive.
-      if (!hasStatus(error, 409) || attempt === REFRESH_ATTEMPTS) throw error;
+      if (!hasStatus(error, 409)) throw error;
+      // Whoever made the request would take that 409 for a conflict of its own.
+      if (attempt === REFRESH_ATTEMPTS) throw new ApiError(UNREACHABLE);
       await new Promise((resolve) => setTimeout(resolve, REFRESH_RETRY_MS * attempt));
     }
   }

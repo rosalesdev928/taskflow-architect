@@ -15,15 +15,13 @@ import { t } from '../i18n';
 import { useNotify } from '../notify';
 import { useProjects } from '../projects/useProjects';
 import { DeleteButton, Dialog, ErrorNotice, Field } from '../ui';
+import { useIsMounted } from '../useIsMounted';
 import { addStep, ChecklistField } from './ChecklistField';
 import { History } from './History';
 import { addLabel, LabelsField } from './LabelsField';
 import { PRIORITIES, STATUSES } from './labels';
-import { useCreateTask } from './useCreateTask';
+import { describeCreateError, useCreateTask } from './useCreateTask';
 import { useTaskCache } from './useTaskCache';
-
-export const describeCreateError = (error: unknown): string =>
-  hasStatus(error, 422) ? t.tasks.createUnconfirmed : describeError(error);
 
 interface TaskDialogProps {
   /** Null to create one. */
@@ -36,11 +34,13 @@ interface TaskDialogProps {
 /** Outside the lists, so the draft survives if the task changes column or leaves the filter. */
 export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps) {
   const cache = useTaskCache();
-  const notify = useNotify();
   const projects = useProjects().data ?? [];
+  // In state, so the choice stays even while its project is missing from the list.
+  const [project, setProject] = useState((task ? task.projectId : projectId) ?? '');
   const [labels, setLabels] = useState(() => [...(task?.labels ?? [])]);
   const [steps, setSteps] = useState(() => [...(task?.checklist ?? [])]);
   const [untitled, setUntitled] = useState(false);
+  const [badDate, setBadDate] = useState(false);
   const create = useCreateTask(onClose);
   const save = useSaveTask(task, onClose);
   const { mutation } = save;
@@ -58,13 +58,15 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
       dueDate: String(data.get('dueDate')) || null,
       labels: addLabel(labels, String(data.get('label'))),
       checklist: addStep(steps, String(data.get('step'))),
-      // The control is not there until the projects load.
-      projectId: data.has('projectId')
-        ? String(data.get('projectId')) || null
-        : (task?.projectId ?? projectId),
+      projectId: project || null,
     };
+    // The browser gives an incomplete or impossible date as an empty one.
+    const dueDate = form.elements.namedItem('dueDate') as HTMLInputElement;
+    const isBadDate = dueDate.validity.badInput;
     setUntitled(content.title === '');
+    setBadDate(isBadDate);
     if (content.title === '') form.querySelector('input')?.focus();
+    else if (isBadDate) dueDate.focus();
     else if (task) mutation.mutate({ content, status: data.get('status') as TaskStatus });
     else create.mutate(content);
   }
@@ -120,8 +122,8 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
               <label htmlFor="task-project">{t.fields.project}</label>
               <select
                 id="task-project"
-                name="projectId"
-                defaultValue={(task ? task.projectId : projectId) ?? ''}
+                value={project}
+                onChange={(event) => setProject(event.target.value)}
               >
                 <option value="">{t.fields.noProject}</option>
                 {projects.map(({ id, name }) => (
@@ -149,7 +151,9 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
             type="date"
             max="9999-12-31"
             defaultValue={task?.dueDate ?? ''}
-            error={rejectedField(active.error, 'dueDate') ? t.fields.dueDateError : undefined}
+            error={
+              badDate || rejectedField(active.error, 'dueDate') ? t.fields.dueDateError : undefined
+            }
           />
           <LabelsField labels={labels} onChange={setLabels} />
           {task && (
@@ -172,16 +176,15 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
             <strong>{save.current.title}</strong> ({t.fields.statuses[save.current.status]})
             {save.current.description && <p className="description">{save.current.description}</p>}
           </blockquote>
+          {save.overlap.length > 0 && (
+            <p>
+              {t.tasks.saveOverlap(save.overlap.map((field) => t.history.fields[field]).join(', '))}
+            </p>
+          )}
         </ErrorNotice>
       )}
       {!save.current && mutation.isError && (
-        <ErrorNotice>
-          {hasStatus(mutation.error, 409)
-            ? t.tasks.saveConflictUnknown
-            : hasStatus(mutation.error, 404)
-              ? t.tasks.saveMissing
-              : describeError(mutation.error)}
-        </ErrorNotice>
+        <ErrorNotice>{describeSaveError(mutation.error)}</ErrorNotice>
       )}
       {create.isError && <ErrorNotice>{describeCreateError(create.error)}</ErrorNotice>}
       <footer className="dialog-actions">
@@ -190,15 +193,13 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
         </button>
         {task && (
           <DeleteButton
+            name={task.title}
             question={t.tasks.removeQuestion}
+            removed={t.tasks.removed(task.title)}
             missing={t.tasks.missing}
             onConfirm={() => deleteTask(task.id)}
-            onDeleted={async () => {
-              // First, so the focus does not go to a card that is about to disappear.
-              await cache.refresh();
-              notify(t.tasks.removed(task.title));
-              onClose();
-            }}
+            refresh={cache.refresh}
+            onDeleted={onClose}
           />
         )}
       </footer>
@@ -206,20 +207,40 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
   );
 }
 
+const describeSaveError = (error: unknown): string =>
+  hasStatus(error, 409)
+    ? t.tasks.saveConflictUnknown
+    : hasStatus(error, 404)
+      ? t.tasks.saveMissing
+      : describeError(error);
+
 function useSaveTask(task: Task | null, onSaved: () => void) {
   const cache = useTaskCache();
   const notify = useNotify();
-  // The version the user started from. The list may refresh meanwhile, and saving
-  // with that newer version would silently overwrite a change the user never saw.
+  const isMounted = useIsMounted();
+  // What the form showed at first. Only what differs from it is sent, so a change made from
+  // another place to another field is never undone.
+  const opened = useRef(task);
+  // The version to save on. The list may refresh meanwhile, and saving with that newer
+  // version would silently overwrite a change the user never saw.
   const base = useRef(task);
   const [current, setCurrent] = useState<Task | null>(null);
+  const [overlap, setOverlap] = useState<FieldName[]>([]);
 
   const mutation = useMutation({
     mutationFn: async ({ content, status }: { content: TaskContent; status: TaskStatus }) => {
+      const start = opened.current as Task;
       let saved = base.current as Task;
-      if (hasChanges(saved, content)) saved = base.current = await editTask(saved, content);
+      const fields = changedFields(start, content).filter((field) =>
+        differs(saved, content, field),
+      );
+      if (fields.length > 0) {
+        const changes = Object.fromEntries(fields.map((field) => [field, content[field]]));
+        saved = base.current = await editTask(saved, changes);
+        opened.current = { ...start, ...content };
+      }
       // Unless the user chose another status, the one set from another place stays.
-      if (status !== task?.status && status !== saved.status) {
+      if (status !== start.status && status !== saved.status) {
         saved = base.current = await placeTask(saved, status, null);
       }
       return saved;
@@ -227,21 +248,42 @@ function useSaveTask(task: Task | null, onSaved: () => void) {
     onSuccess: (saved) => {
       cache.replace(saved);
       notify(t.common.saved);
-      onSaved();
+      if (isMounted()) onSaved();
     },
-    onError: async (error) => {
+    onError: async (error, { content }) => {
       setCurrent(null);
+      if (!isMounted()) {
+        const reason = hasStatus(error, 409)
+          ? t.tasks.boardChanged
+          : hasStatus(error, 404)
+            ? t.tasks.missing
+            : describeError(error);
+        return notify(`${t.common.notSaved(content.title)} ${reason}`, true);
+      }
       if (!hasStatus(error, 409) || !task) return;
       const latest = await cache.reload(task.id).catch(() => null);
-      if (latest) base.current = latest;
+      if (latest) {
+        base.current = latest;
+        const start = opened.current as Task;
+        setOverlap(
+          changedFields(start, latest).filter(
+            (field) => differs(start, content, field) && differs(latest, content, field),
+          ),
+        );
+      }
       setCurrent(latest);
     },
     onSettled: () => void cache.refresh(),
   });
-  return { mutation, current };
+  return { mutation, current, overlap };
 }
 
-const hasChanges = (task: Task, content: TaskContent): boolean =>
-  (Object.keys(content) as (keyof TaskContent)[]).some(
-    (field) => JSON.stringify(task[field]) !== JSON.stringify(content[field]),
-  );
+type FieldName = keyof TaskContent;
+
+const differs = (one: TaskContent, other: TaskContent, field: FieldName): boolean =>
+  JSON.stringify(one[field]) !== JSON.stringify(other[field]);
+
+const FIELDS = Object.keys(t.history.fields) as FieldName[];
+
+const changedFields = (from: TaskContent, to: TaskContent): FieldName[] =>
+  FIELDS.filter((field) => differs(from, to, field));

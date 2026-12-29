@@ -2,8 +2,7 @@ import { Plus } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
 import { t } from '../i18n';
 import { ErrorNotice } from '../ui';
-import { describeCreateError } from './TaskDialog';
-import { useCreateTask } from './useCreateTask';
+import { describeCreateError, useCreateTask } from './useCreateTask';
 
 /** Several tasks in a row: type, Enter, type. */
 export function QuickAdd({ projectId }: { projectId: string | null }) {

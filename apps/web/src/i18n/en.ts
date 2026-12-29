@@ -15,6 +15,8 @@ export const en: Texts = {
     save: 'Save changes',
     saving: 'Saving…',
     saved: 'Your changes were saved.',
+    notSaved: (name: string) => `We could not save “${name}”.`,
+    notRemoved: (name: string) => `We could not delete “${name}”.`,
     loading: 'Loading…',
   },
   session: {
@@ -59,6 +61,7 @@ export const en: Texts = {
   projects: {
     title: 'Projects',
     all: 'All',
+    loadFailed: 'We could not load your projects.',
     create: 'New project',
     edit: 'Edit project',
     submit: 'Create project',
@@ -127,7 +130,8 @@ export const en: Texts = {
     missing: 'This task no longer exists.',
     saveMissing: 'This task no longer exists. Copy what you need before closing.',
     saveConflict:
-      'This task changed from another place and your edit was not saved. If you save again, you will replace this version:',
+      'This task changed from another place and your edit was not saved. If you save again, your changes will be applied to this version:',
+    saveOverlap: (fields: string) => `It also changed ${fields}: your choice will stay.`,
     saveConflictUnknown:
       'This task changed from another place and we could not load its current version. Save again to check it once more.',
     createdOn: (date) => `Created on ${date}`,

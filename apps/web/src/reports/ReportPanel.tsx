@@ -39,10 +39,11 @@ export function ReportPanel() {
         ? POLL_MS
         : false,
   });
-  const report = poll.data;
-  // While it asks again, the previous failure is no longer news.
   // A remembered report that expired is not a failure: there is just nothing to show.
-  const pollFailed = poll.isError && !poll.isFetching && !hasStatus(poll.error, 404);
+  const expired = hasStatus(poll.error, 404);
+  const report = expired ? undefined : poll.data;
+  // While it asks again, the previous failure is no longer news.
+  const pollFailed = poll.isError && !poll.isFetching && !expired;
   const stalled = report?.status === 'pending' && poll.dataUpdatedAt >= pollUntil;
   const waiting = generate.isPending || (report?.status === 'pending' && !stalled && !pollFailed);
 

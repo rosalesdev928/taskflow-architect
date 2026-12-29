@@ -95,7 +95,7 @@ export const createTask = (content: Partial<TaskContent>, idempotencyKey: string
     headers: { 'idempotency-key': idempotencyKey },
   });
 
-export const editTask = ({ id, version }: Task, content: TaskContent): Promise<Task> =>
+export const editTask = ({ id, version }: Task, content: Partial<TaskContent>): Promise<Task> =>
   request(`/tasks/${id}`, { method: 'PATCH', body: { version, ...content } });
 
 /** Puts a task in a column, right after another one, or first. */
