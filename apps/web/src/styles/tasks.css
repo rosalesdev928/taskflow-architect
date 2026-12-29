@@ -111,6 +111,7 @@
   border: 1px solid var(--line);
   border-radius: 0.625rem;
   background: var(--surface);
+  align-items: start;
 }
 
 .column .card {
@@ -141,6 +142,10 @@
   padding: 0.25rem 0;
 }
 
+.card > .icon {
+  flex: none;
+}
+
 .card h3,
 .card h4 {
   font-family: inherit;
@@ -165,11 +170,8 @@
   color: var(--link);
 }
 
-.check:hover {
-  color: var(--done);
-}
-
-.check-done {
+button.check:hover,
+button.check-done {
   color: var(--done);
 }
 
@@ -296,6 +298,18 @@
     border-radius: 0;
   }
 
+  .card-row:first-child {
+    border-radius: 0.75rem 0.75rem 0 0;
+  }
+
+  .card-row:last-child {
+    border-radius: 0 0 0.75rem 0.75rem;
+  }
+
+  .card-row:only-child {
+    border-radius: 0.75rem;
+  }
+
   .card-row + .card-row {
     border-top: 1px solid var(--line);
   }
@@ -306,9 +320,25 @@
     gap: 0.75rem;
   }
 
+  /* The same places in every row, also when a task lacks one of them. */
   .card-row .marks {
+    display: grid;
     flex: none;
+    grid-template-columns: 6.5rem 4.5rem 9.5rem 1rem;
+    justify-items: start;
     margin-left: auto;
+  }
+
+  .card-row .mark:has(time) {
+    grid-column: 3;
+  }
+
+  .card-row .mark:nth-child(n + 3):not(:has(time)) {
+    grid-column: 4;
+  }
+
+  .card-row .card-body:last-child {
+    padding-right: 2.25rem;
   }
 }
 
