@@ -43,6 +43,7 @@ flowchart LR
 - **It works:** the message is confirmed.
 - **It breaks the format:** it goes straight to the dead letter queue, because it will never work.
 - **It fails while handling:** it is retried every 10 seconds, with 5 attempts in total. Then it goes to the dead letter queue; if it was a report, it ends as `failed`.
+- **The worker dies while handling:** the message goes back to the queue. The fifth time counts as one attempt, so a message that always kills it also ends in the dead letter queue.
 - **The database does not answer:** the worker waits without using up attempts, because every message would fail the same way.
 
 ## Replaying failed messages

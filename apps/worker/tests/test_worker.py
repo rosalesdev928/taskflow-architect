@@ -15,7 +15,7 @@ from testcontainers.core.container import DockerContainer
 
 from taskflow_worker.broker import DEAD_LETTER_QUEUE, QUEUE, declare, load_topology
 from taskflow_worker.config import REPO_CONTRACTS, Broker, Database
-from taskflow_worker.consumer import Consumer
+from taskflow_worker.consumer import Consumer, Stopping
 from taskflow_worker.events import Event
 from taskflow_worker.handlers import Store, handle
 from taskflow_worker.replay import replay
@@ -232,6 +232,23 @@ def test_gives_up_after_five_attempts_and_can_be_replayed(system: System) -> Non
     assert replay(system.parameters, TOPOLOGY, limit=10, dry_run=False) == 1
     eventually(lambda: system.find_report(report_id) == ("completed", 0, 0, None, None))
     assert system.waiting(DEAD_LETTER_QUEUE) == 0
+
+
+def test_gives_up_on_an_event_that_kills_the_worker(system: System) -> None:
+    def die(event: Event, store: Store) -> None:
+        raise Stopping  # As in a crash, the connection closes and nothing is settled.
+
+    report_id = str(uuid4())
+    system.send("report.requested", {"reportId": report_id, "userId": str(uuid4())})
+
+    def dies_again() -> bool:
+        system.start(die)
+        time.sleep(0.1)
+        system.stop()
+        return system.waiting(DEAD_LETTER_QUEUE) == 1
+
+    eventually(dies_again, 60)
+    assert (system.find_report(report_id) or ())[0] == "failed"
 
 
 def test_waits_for_the_database_without_discarding_events(system: System) -> None:

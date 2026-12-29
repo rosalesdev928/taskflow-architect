@@ -30,6 +30,9 @@ duration = metrics.get_meter(__name__).create_histogram(
 
 MAX_ATTEMPTS = 5
 PREFETCH = 20
+# Each lost connection gives the unsettled messages back. After 20 times RabbitMQ would drop
+# them from the queue by itself, and they would never come back from the retry queue.
+MAX_REDELIVERIES = 5
 INITIAL_DELAY_SECONDS = 1.0
 MAX_DELAY_SECONDS = 10.0
 
@@ -153,7 +156,12 @@ class Consumer:
             "correlationId": event.correlation_id,
             "attempt": attempt,
         }
-        # More attempts than allowed means that handling it killed the worker.
+        if attempt <= MAX_ATTEMPTS and redeliveries(properties) >= MAX_REDELIVERIES:
+            logger.warning("event given back too many times", extra={"fields": fields})
+            channel.basic_reject(tag, requeue=False)
+            return "retried"
+
+        # More attempts than allowed means that handling it kept killing the worker.
         failure = "the worker stopped while handling it"
         if attempt <= MAX_ATTEMPTS:
             try:
@@ -213,3 +221,8 @@ def previous_attempts(properties: pika.BasicProperties) -> int:
     """Counts the times the main queue dead-lettered this message, whatever the reason."""
     deaths = (properties.headers or {}).get("x-death") or []
     return sum(int(death["count"]) for death in deaths if death.get("queue") == QUEUE)
+
+
+def redeliveries(properties: pika.BasicProperties) -> int:
+    """Counts the times the message went back to the queue since it last entered it."""
+    return int((properties.headers or {}).get("x-delivery-count") or 0)

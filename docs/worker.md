@@ -43,6 +43,7 @@ flowchart LR
 - **Funciona:** se confirma el mensaje.
 - **No cumple el formato:** va directo a la cola de fallidos, porque nunca va a funcionar.
 - **Falla al procesar:** se reintenta cada 10 segundos, con 5 intentos en total. Después va a la cola de fallidos; si era un reporte, queda como `failed`.
+- **El worker se cae mientras procesa:** el mensaje vuelve a la cola. A la quinta vez cuenta como un intento, para que un mensaje que siempre lo tumba también termine en la cola de fallidos.
 - **La base no responde:** el worker espera sin gastar intentos, porque todos los mensajes fallarían igual.
 
 ## Reprocesar mensajes fallidos
