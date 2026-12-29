@@ -1,13 +1,14 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useState } from 'react';
+import { t } from './i18n';
 
 // Also read by public/theme.js.
 const THEME_KEY = 'taskflow.theme';
 const THEMES = [
-  { id: 'light', label: 'Claro', Icon: Sun },
-  { id: 'dark', label: 'Oscuro', Icon: Moon },
-  { id: 'system', label: 'Como el sistema', Icon: Monitor },
-];
+  { id: 'light', Icon: Sun },
+  { id: 'dark', Icon: Moon },
+  { id: 'system', Icon: Monitor },
+] as const;
 
 export function ThemeSwitch() {
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) ?? 'system');
@@ -25,17 +26,17 @@ export function ThemeSwitch() {
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls.
-    <div className="segmented theme-switch" role="group" aria-label="Tema">
-      {THEMES.map(({ id, label, Icon }) => (
+    <div className="segmented theme-switch" role="group" aria-label={t.theme.title}>
+      {THEMES.map(({ id, Icon }) => (
         <button
           key={id}
           type="button"
-          title={label}
+          title={t.theme[id]}
           aria-pressed={theme === id}
           onClick={() => choose(id)}
         >
           <Icon aria-hidden="true" />
-          <span className="visually-hidden">{label}</span>
+          <span className="visually-hidden">{t.theme[id]}</span>
         </button>
       ))}
     </div>

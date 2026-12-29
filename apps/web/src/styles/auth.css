@@ -6,7 +6,9 @@
   background: var(--bg);
 }
 
-.auth > .theme-switch {
+.auth-settings {
+  display: flex;
+  gap: 0.5rem;
   position: absolute;
   top: 1rem;
   right: 1rem;

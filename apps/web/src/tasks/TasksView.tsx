@@ -13,8 +13,10 @@ import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, CircleDashed, CirclePlay } from 'lucide-react';
 import { useState } from 'react';
 import type { Task, TaskFilters, TaskStatus } from '../api';
+import { t } from '../i18n';
 import { summaryQuery } from '../overview/summary';
 import { type DropPlace, findDropPlace } from './dropPlace';
+import { STATUSES } from './labels';
 import { QuickAdd } from './QuickAdd';
 import { CardContent, type TaskActions } from './TaskCard';
 import { TaskDialog } from './TaskDialog';
@@ -24,24 +26,18 @@ import { useMoveTask } from './useMoveTask';
 const COLUMNS = [
   {
     status: 'pending',
-    title: 'Pendientes',
     icon: <CircleDashed aria-hidden="true" />,
-    empty: 'Nada pendiente. Escribe arriba lo próximo que tengas que hacer.',
   },
   {
     status: 'in_progress',
-    title: 'En progreso',
     icon: <CirclePlay aria-hidden="true" />,
-    empty: 'Arrastra aquí la tarea que vas a empezar.',
   },
   {
     status: 'completed',
-    title: 'Completadas',
     icon: <CircleCheck aria-hidden="true" />,
-    empty: 'Aquí verás lo que termines.',
   },
 ] as const;
-const FILTERS = [{ status: null, title: 'Todas' }, ...COLUMNS];
+const FILTERS = [null, ...STATUSES];
 
 // The result of a move is announced once it is saved, and dragging is never the only way.
 const SILENT = {
@@ -116,15 +112,15 @@ export function TasksView({ view, filters, creating, onCreatingEnd }: TasksViewP
         <section className="tasks" aria-labelledby={PAGE_TITLE}>
           {view === 'list' && (
             // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls.
-            <div className="segmented" role="group" aria-label="Filtrar por estado">
+            <div className="segmented" role="group" aria-label={t.tasks.statusFilter}>
               {FILTERS.map((filter) => (
                 <button
-                  key={filter.title}
+                  key={filter}
                   type="button"
-                  aria-pressed={status === filter.status}
-                  onClick={() => setStatus(filter.status)}
+                  aria-pressed={status === filter}
+                  onClick={() => setStatus(filter)}
                 >
-                  {filter.title}
+                  {filter ? t.tasks.columns[filter] : t.tasks.anyStatus}
                 </button>
               ))}
             </div>
@@ -133,11 +129,7 @@ export function TasksView({ view, filters, creating, onCreatingEnd }: TasksViewP
             <TaskList
               key={status}
               filters={{ ...filters, status }}
-              empty={
-                status
-                  ? 'No tienes tareas en este estado.'
-                  : 'Aún no tienes tareas. Crea la primera con «Nueva tarea».'
-              }
+              empty={status ? t.tasks.emptyStatus : t.tasks.empty}
               actions={actions}
             />
           ) : (
@@ -155,6 +147,7 @@ export function TasksView({ view, filters, creating, onCreatingEnd }: TasksViewP
                   <TaskColumn
                     key={column.status}
                     {...column}
+                    empty={t.tasks.emptyColumns[column.status]}
                     filters={filters}
                     actions={actions}
                     dropPlace={dropPlace?.status === column.status ? dropPlace : null}

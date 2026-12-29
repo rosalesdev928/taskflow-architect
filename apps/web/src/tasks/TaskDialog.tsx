@@ -11,20 +11,19 @@ import {
 } from '../api';
 import { describeError, formatDateTime, rejectedField } from '../format';
 import { hasStatus } from '../http';
+import { t } from '../i18n';
 import { useNotify } from '../notify';
 import { useProjects } from '../projects/useProjects';
 import { DeleteButton, Dialog, ErrorNotice, Field } from '../ui';
 import { addStep, ChecklistField } from './ChecklistField';
 import { History } from './History';
 import { addLabel, LabelsField } from './LabelsField';
-import { PRIORITIES, STATUS_LABELS } from './labels';
+import { PRIORITIES, STATUSES } from './labels';
 import { useCreateTask } from './useCreateTask';
 import { useTaskCache } from './useTaskCache';
 
 export const describeCreateError = (error: unknown): string =>
-  hasStatus(error, 422)
-    ? 'No pudimos confirmar este envío. Revisa la lista y, si la tarea no está, créala de nuevo.'
-    : describeError(error);
+  hasStatus(error, 422) ? t.tasks.createUnconfirmed : describeError(error);
 
 interface TaskDialogProps {
   /** Null to create one. */
@@ -71,37 +70,33 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
   }
 
   return (
-    <Dialog title={task ? 'Editar tarea' : 'Nueva tarea'} onClose={onClose}>
+    <Dialog title={task ? t.tasks.edit : t.tasks.create} onClose={onClose}>
       <form id="task-form" className="task-form" onSubmit={submit} noValidate>
         <div className="task-main">
           <Field
             id="task-title"
             name="title"
-            label="Título"
+            label={t.fields.title}
             maxLength={200}
             required
             autoComplete="off"
             readOnly={active.isPending}
             defaultValue={task?.title}
             error={
-              untitled || rejectedField(active.error, 'title')
-                ? 'Escribe un título de hasta 200 caracteres.'
-                : undefined
+              untitled || rejectedField(active.error, 'title') ? t.fields.titleError : undefined
             }
           />
           <Field
             multiline
             id="task-description"
             name="description"
-            label="Descripción (opcional)"
+            label={t.fields.description}
             maxLength={2000}
             rows={4}
             readOnly={active.isPending}
             defaultValue={task?.description}
             error={
-              rejectedField(active.error, 'description')
-                ? 'Escribe una descripción de hasta 2000 caracteres.'
-                : undefined
+              rejectedField(active.error, 'description') ? t.fields.descriptionError : undefined
             }
           />
           <ChecklistField steps={steps} onChange={setSteps} />
@@ -110,11 +105,11 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
         <div className="task-properties">
           {task && (
             <div className="field">
-              <label htmlFor="task-status">Estado</label>
+              <label htmlFor="task-status">{t.fields.status}</label>
               <select id="task-status" name="status" defaultValue={task.status}>
-                {Object.entries(STATUS_LABELS).map(([id, label]) => (
+                {STATUSES.map((id) => (
                   <option key={id} value={id}>
-                    {label}
+                    {t.fields.statuses[id]}
                   </option>
                 ))}
               </select>
@@ -122,13 +117,13 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
           )}
           {projects.length > 0 && (
             <div className="field">
-              <label htmlFor="task-project">Proyecto</label>
+              <label htmlFor="task-project">{t.fields.project}</label>
               <select
                 id="task-project"
                 name="projectId"
                 defaultValue={(task ? task.projectId : projectId) ?? ''}
               >
-                <option value="">Sin proyecto</option>
+                <option value="">{t.fields.noProject}</option>
                 {projects.map(({ id, name }) => (
                   <option key={id} value={id}>
                     {name}
@@ -138,11 +133,11 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
             </div>
           )}
           <div className="field">
-            <label htmlFor="task-priority">Prioridad</label>
+            <label htmlFor="task-priority">{t.fields.priority}</label>
             <select id="task-priority" name="priority" defaultValue={task?.priority ?? 'medium'}>
-              {PRIORITIES.map(({ id, label }) => (
+              {PRIORITIES.map((id) => (
                 <option key={id} value={id}>
-                  {label}
+                  {t.fields.priorities[id]}
                 </option>
               ))}
             </select>
@@ -150,22 +145,20 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
           <Field
             id="task-due"
             name="dueDate"
-            label="Fecha límite"
+            label={t.fields.dueDate}
             type="date"
             max="9999-12-31"
             defaultValue={task?.dueDate ?? ''}
-            error={
-              rejectedField(active.error, 'dueDate') ? 'Elige una fecha que exista.' : undefined
-            }
+            error={rejectedField(active.error, 'dueDate') ? t.fields.dueDateError : undefined}
           />
           <LabelsField labels={labels} onChange={setLabels} />
           {task && (
             <p className="field-hint">
-              Creada el {formatDateTime(task.createdAt)}
+              {t.tasks.createdOn(formatDateTime(task.createdAt))}
               {task.completedAt && (
                 <>
                   <br />
-                  Completada el {formatDateTime(task.completedAt)}
+                  {t.tasks.completedOn(formatDateTime(task.completedAt))}
                 </>
               )}
             </p>
@@ -174,12 +167,9 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
       </form>
       {save.current && (
         <ErrorNotice>
-          <p>
-            Esta tarea cambió desde otro lugar y no guardamos tu edición. Si guardas de nuevo,
-            reemplazarás esta versión:
-          </p>
+          <p>{t.tasks.saveConflict}</p>
           <blockquote>
-            <strong>{save.current.title}</strong> ({STATUS_LABELS[save.current.status]})
+            <strong>{save.current.title}</strong> ({t.fields.statuses[save.current.status]})
             {save.current.description && <p className="description">{save.current.description}</p>}
           </blockquote>
         </ErrorNotice>
@@ -187,26 +177,26 @@ export function TaskDialog({ task, projectId = null, onClose }: TaskDialogProps)
       {!save.current && mutation.isError && (
         <ErrorNotice>
           {hasStatus(mutation.error, 409)
-            ? 'Esta tarea cambió desde otro lugar y no pudimos cargar su versión actual. Guarda de nuevo para volver a consultarla.'
+            ? t.tasks.saveConflictUnknown
             : hasStatus(mutation.error, 404)
-              ? 'Esta tarea ya no existe. Copia lo que necesites antes de cerrar.'
+              ? t.tasks.saveMissing
               : describeError(mutation.error)}
         </ErrorNotice>
       )}
       {create.isError && <ErrorNotice>{describeCreateError(create.error)}</ErrorNotice>}
       <footer className="dialog-actions">
         <button type="submit" form="task-form" className="primary" aria-disabled={active.isPending}>
-          {active.isPending ? 'Guardando…' : task ? 'Guardar cambios' : 'Crear tarea'}
+          {active.isPending ? t.common.saving : task ? t.common.save : t.tasks.submit}
         </button>
         {task && (
           <DeleteButton
-            question="¿Eliminar esta tarea? No podrás recuperarla."
-            missing="Esta tarea ya no existe."
+            question={t.tasks.removeQuestion}
+            missing={t.tasks.missing}
             onConfirm={() => deleteTask(task.id)}
             onDeleted={async () => {
               // First, so the focus does not go to a card that is about to disappear.
               await cache.refresh();
-              notify(`Eliminaste «${task.title}».`);
+              notify(t.tasks.removed(task.title));
               onClose();
             }}
           />
@@ -236,7 +226,7 @@ function useSaveTask(task: Task | null, onSaved: () => void) {
     },
     onSuccess: (saved) => {
       cache.replace(saved);
-      notify('Guardamos los cambios.');
+      notify(t.common.saved);
       onSaved();
     },
     onError: async (error) => {

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { describeError } from './format';
 import { hasStatus } from './http';
+import { t } from './i18n';
 
 export function Brand() {
   return (
@@ -26,7 +27,7 @@ interface ErrorNoticeProps {
   retryLabel?: string;
 }
 
-export function ErrorNotice({ children, onRetry, retryLabel = 'Reintentar' }: ErrorNoticeProps) {
+export function ErrorNotice({ children, onRetry, retryLabel = t.common.retry }: ErrorNoticeProps) {
   return (
     <div className="notice notice-error" role="alert">
       <div>{children}</div>
@@ -112,7 +113,7 @@ export function Dialog({ title, children, onClose, isSmall = false }: DialogProp
         <h2 id="dialog-title">{title}</h2>
         <button type="button" className="icon" onClick={onClose}>
           <X aria-hidden="true" />
-          <span className="visually-hidden">Cerrar</span>
+          <span className="visually-hidden">{t.common.close}</span>
         </button>
       </header>
       {children}
@@ -141,7 +142,7 @@ export function DeleteButton({ question, missing, onConfirm, onDeleted }: Delete
   if (!confirming) {
     return (
       <button type="button" className="quiet delete" onClick={() => setConfirming(true)}>
-        Eliminar
+        {t.common.remove}
       </button>
     );
   }
@@ -155,10 +156,10 @@ export function DeleteButton({ question, missing, onConfirm, onDeleted }: Delete
         aria-disabled={remove.isPending}
         onClick={() => remove.isPending || remove.mutate()}
       >
-        {remove.isPending ? 'Eliminando…' : 'Sí, eliminar'}
+        {remove.isPending ? t.common.removing : t.common.confirmRemove}
       </button>
       <button type="button" ref={cancel} onClick={() => setConfirming(false)}>
-        Cancelar
+        {t.common.cancel}
       </button>
       {remove.isError && (
         <ErrorNotice>

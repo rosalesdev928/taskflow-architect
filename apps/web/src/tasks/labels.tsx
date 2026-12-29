@@ -1,34 +1,22 @@
 import { CalendarDays, ChevronsDown, ChevronsUp, ListChecks } from 'lucide-react';
 import type { Task, TaskPriority, TaskStatus } from '../api';
 import { describeDueDate } from '../format';
+import { t } from '../i18n';
 import { useProjects } from '../projects/useProjects';
 
-export const STATUS_LABELS: Record<TaskStatus, string> = {
-  pending: 'Pendiente',
-  in_progress: 'En progreso',
-  completed: 'Completada',
-};
-
-export const PRIORITIES: { id: TaskPriority; label: string }[] = [
-  { id: 'high', label: 'Prioridad alta' },
-  { id: 'medium', label: 'Prioridad media' },
-  { id: 'low', label: 'Prioridad baja' },
-];
-
-const PRIORITY_MARKS = {
-  high: { label: 'Alta', Icon: ChevronsUp },
-  low: { label: 'Baja', Icon: ChevronsDown },
-};
+export const STATUSES: TaskStatus[] = ['pending', 'in_progress', 'completed'];
+export const PRIORITIES: TaskPriority[] = ['high', 'medium', 'low'];
+const PRIORITY_ICONS = { high: ChevronsUp, low: ChevronsDown };
 
 export function PriorityMark({ priority }: { priority: TaskPriority }) {
   // The usual one says nothing, so it would only be noise.
   if (priority === 'medium') return null;
-  const { label, Icon } = PRIORITY_MARKS[priority];
+  const Icon = PRIORITY_ICONS[priority];
   return (
     <span className={`mark priority priority-${priority}`}>
       <Icon aria-hidden="true" />
-      <span className="visually-hidden">Prioridad </span>
-      {label}
+      <span className="visually-hidden">{t.fields.priority} </span>
+      {t.fields.priorityMarks[priority]}
     </span>
   );
 }
@@ -50,10 +38,10 @@ export function StepsMark({ steps }: { steps: Task['checklist'] }) {
   return (
     <span
       className={`mark steps-mark${done === steps.length ? ' steps-done' : ''}`}
-      title="Pasos completados"
+      title={t.fields.stepsDone}
     >
       <ListChecks aria-hidden="true" />
-      <span className="visually-hidden">Pasos completados: </span>
+      <span className="visually-hidden">{t.fields.stepsDone}: </span>
       {done}/{steps.length}
     </span>
   );
@@ -65,7 +53,7 @@ export function ProjectMark({ id }: { id: string | null }) {
   return (
     <span className="mark project-mark">
       <i className={`dot dot-${project.color}`} />
-      <span className="visually-hidden">Proyecto </span>
+      <span className="visually-hidden">{t.fields.project} </span>
       {project.name}
     </span>
   );

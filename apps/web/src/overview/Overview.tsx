@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { TaskSummary } from '../api';
 import { describeError, formatDay } from '../format';
+import { t } from '../i18n';
 import { ReportPanel } from '../reports/ReportPanel';
 import { ErrorNotice } from '../ui';
 import { summaryQuery } from './summary';
@@ -9,10 +10,10 @@ export function Overview({ projectId }: { projectId: string | null }) {
   const { data, error, isPending, isError, refetch } = useQuery(summaryQuery(projectId));
   return (
     <section className="overview" aria-labelledby="page-title">
-      {isPending && <p role="status">Calculando tu resumen…</p>}
+      {isPending && <p role="status">{t.overview.loading}</p>}
       {isError && (
         <ErrorNotice onRetry={() => void refetch()}>
-          No pudimos cargar tu resumen. {describeError(error)}
+          {t.overview.loadFailed} {describeError(error)}
         </ErrorNotice>
       )}
       {data && <Totals summary={data} />}
@@ -28,19 +29,19 @@ function Totals({ summary: { byStatus, overdue } }: { summary: TaskSummary }) {
   return (
     <dl className="totals">
       <div>
-        <dt>Pendientes</dt>
+        <dt>{t.tasks.columns.pending}</dt>
         <dd>{byStatus.pending}</dd>
       </div>
       <div>
-        <dt>En progreso</dt>
+        <dt>{t.tasks.columns.in_progress}</dt>
         <dd>{byStatus.in_progress}</dd>
       </div>
       <div>
-        <dt>Completadas</dt>
+        <dt>{t.tasks.columns.completed}</dt>
         <dd>{byStatus.completed}</dd>
       </div>
       <div className={overdue > 0 ? 'total-overdue' : undefined}>
-        <dt>Vencidas</dt>
+        <dt>{t.overview.overdue}</dt>
         <dd>{overdue}</dd>
       </div>
     </dl>
@@ -52,9 +53,9 @@ function CompletedByDay({ days }: { days: TaskSummary['completedByDay'] }) {
   const total = days.reduce((sum, { count }) => sum + count, 0);
   return (
     <section className="panel" aria-labelledby="days-title">
-      <h3 id="days-title">Completadas en los últimos 14 días</h3>
+      <h3 id="days-title">{t.overview.byDay}</h3>
       {total === 0 ? (
-        <p className="empty">Cuando completes una tarea, verás aquí tu ritmo de cada día.</p>
+        <p className="empty">{t.overview.byDayEmpty}</p>
       ) : (
         <>
           <div className="bars" aria-hidden="true">
@@ -67,7 +68,7 @@ function CompletedByDay({ days }: { days: TaskSummary['completedByDay'] }) {
             ))}
           </div>
           <table className="visually-hidden">
-            <caption>Tareas completadas por día</caption>
+            <caption>{t.overview.byDayTable}</caption>
             <tbody>
               {days.map(({ date, count }) => (
                 <tr key={date}>

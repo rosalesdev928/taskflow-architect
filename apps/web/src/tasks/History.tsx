@@ -1,30 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { type Activity, getActivity, type TaskContent } from '../api';
+import { type Activity, getActivity } from '../api';
 import { describeError, formatDateTime } from '../format';
+import { t } from '../i18n';
 import { ErrorNotice } from '../ui';
-import { STATUS_LABELS } from './labels';
 import { TASKS_KEY } from './useTaskCache';
-
-const FIELDS: Record<keyof TaskContent, string> = {
-  title: 'el título',
-  description: 'la descripción',
-  priority: 'la prioridad',
-  dueDate: 'la fecha límite',
-  labels: 'las etiquetas',
-  checklist: 'los pasos',
-  projectId: 'el proyecto',
-};
-const list = new Intl.ListFormat('es');
 
 function describe(activity: Activity): string {
   switch (activity.type) {
     case 'created':
-      return 'Creaste la tarea';
+      return t.history.created;
     case 'status_changed':
-      return `La pasaste de ${STATUS_LABELS[activity.from].toLowerCase()} a ${STATUS_LABELS[activity.to].toLowerCase()}`;
+      return t.history.moved(t.fields.statuses[activity.from], t.fields.statuses[activity.to]);
     case 'edited':
-      return `Cambiaste ${list.format(activity.fields.map((field) => FIELDS[field]))}`;
+      return t.history.edited(
+        new Intl.ListFormat(t.locale).format(
+          activity.fields.map((field) => t.history.fields[field]),
+        ),
+      );
   }
 }
 
@@ -38,13 +31,13 @@ export function History({ taskId }: { taskId: string }) {
   });
   return (
     <details className="history" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>Historial</summary>
+      <summary>{t.history.title}</summary>
       {isError ? (
         <ErrorNotice onRetry={() => void refetch()}>{describeError(error)}</ErrorNotice>
       ) : isPending ? (
-        <p className="meta">Cargando…</p>
+        <p className="meta">{t.common.loading}</p>
       ) : data.items.length === 0 ? (
-        <p className="meta">Aún no hay cambios registrados.</p>
+        <p className="meta">{t.history.empty}</p>
       ) : (
         <ol>
           {data.items.map((activity) => (

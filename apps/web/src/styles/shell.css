@@ -254,10 +254,7 @@
     padding-left: 0.25rem;
   }
 
-  .account .theme-switch {
-    flex: 1 0 100%;
-  }
-
+  .account .theme-switch,
   .account .theme-switch button {
     flex: 1;
   }

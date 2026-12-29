@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { type KeyboardEvent, useId, useState } from 'react';
+import { t } from '../i18n';
 import { Label } from './labels';
 
 const MAX_LABELS = 5;
@@ -31,7 +32,7 @@ export function LabelsField({ labels, onChange }: LabelsFieldProps) {
 
   return (
     <div className="field">
-      <label htmlFor={id}>Etiquetas</label>
+      <label htmlFor={id}>{t.fields.labels}</label>
       {labels.length > 0 && (
         <ul className="labels">
           {labels.map((name) => (
@@ -46,7 +47,7 @@ export function LabelsField({ labels, onChange }: LabelsFieldProps) {
                 }}
               >
                 <X aria-hidden="true" />
-                <span className="visually-hidden">Quitar etiqueta {name}</span>
+                <span className="visually-hidden">{t.fields.removeLabel(name)}</span>
               </button>
             </li>
           ))}
@@ -65,7 +66,7 @@ export function LabelsField({ labels, onChange }: LabelsFieldProps) {
         onKeyDown={onKeyDown}
       />
       <p className="field-hint" id={`${id}-hint`}>
-        {isFull ? `Llegaste al máximo de ${MAX_LABELS}.` : 'Pulsa Enter para agregar cada una.'}
+        {isFull ? t.fields.labelsFull(MAX_LABELS) : t.fields.labelsHint}
       </p>
     </div>
   );

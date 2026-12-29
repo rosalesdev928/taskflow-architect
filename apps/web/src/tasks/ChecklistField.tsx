@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { type KeyboardEvent, useId, useState } from 'react';
 import type { ChecklistItem } from '../api';
+import { t } from '../i18n';
 
 const MAX_ITEMS = 30;
 
@@ -31,11 +32,9 @@ export function ChecklistField({ steps, onChange }: ChecklistFieldProps) {
   return (
     <div className="field">
       <label htmlFor={id}>
-        Pasos
+        {t.fields.steps}
         {steps.length > 0 && (
-          <span className="count">
-            {done} de {steps.length}
-          </span>
+          <span className="count">{t.fields.stepsCount(done, steps.length)}</span>
         )}
       </label>
       {steps.length > 0 && (
@@ -65,7 +64,7 @@ export function ChecklistField({ steps, onChange }: ChecklistFieldProps) {
                   }}
                 >
                   <X aria-hidden="true" />
-                  <span className="visually-hidden">Quitar paso {step.text}</span>
+                  <span className="visually-hidden">{t.fields.removeStep(step.text)}</span>
                 </button>
               </li>
             ))}
@@ -79,7 +78,7 @@ export function ChecklistField({ steps, onChange }: ChecklistFieldProps) {
         value={text}
         maxLength={200}
         autoComplete="off"
-        placeholder={isFull ? `Llegaste al máximo de ${MAX_ITEMS}` : 'Agregar un paso y Enter'}
+        placeholder={isFull ? t.fields.stepsFull(MAX_ITEMS) : t.fields.addStep}
         readOnly={isFull}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}

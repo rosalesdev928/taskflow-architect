@@ -3,6 +3,7 @@ import { ChartColumn, Kanban, List, LogOut, Pencil, Plus, Search } from 'lucide-
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getMe, type Project, type TaskPriority } from './api';
 import { describeError } from './format';
+import { LanguageSwitch, t } from './i18n';
 import { useNotify } from './notify';
 import { Overview } from './overview/Overview';
 import { ProjectDialog } from './projects/ProjectDialog';
@@ -14,10 +15,10 @@ import { ThemeSwitch } from './theme';
 import { Brand } from './ui';
 
 const SECTIONS = [
-  { hash: '#tablero', label: 'Tablero', Icon: Kanban },
-  { hash: '#lista', label: 'Lista', Icon: List },
-  { hash: '#resumen', label: 'Resumen', Icon: ChartColumn },
-];
+  { hash: '#tablero', name: 'board', Icon: Kanban },
+  { hash: '#lista', name: 'list', Icon: List },
+  { hash: '#resumen', name: 'overview', Icon: ChartColumn },
+] as const;
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
 const SEARCH_DELAY_MS = 250;
 const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -92,34 +93,34 @@ export function Workspace() {
     <div className="shell">
       <aside className="sidebar">
         <Brand />
-        <nav className="sections" aria-label="Secciones">
-          {SECTIONS.map(({ hash, label, Icon }) => (
+        <nav className="sections" aria-label={t.sections.title}>
+          {SECTIONS.map(({ hash, name, Icon }) => (
             <a
               key={hash}
               href={linkTo(hash, projectId)}
               aria-current={section === hash ? 'page' : undefined}
             >
               <Icon aria-hidden="true" />
-              {label}
+              {t.sections[name]}
             </a>
           ))}
         </nav>
-        <nav className="projects" aria-label="Proyectos">
+        <nav className="projects" aria-label={t.projects.title}>
           <div className="projects-heading">
-            <h2>Proyectos</h2>
+            <h2>{t.projects.title}</h2>
             <button
               type="button"
               className="icon"
-              title="Nuevo proyecto"
+              title={t.projects.create}
               onClick={() => openDialog(() => setEditing('new'))}
             >
               <Plus aria-hidden="true" />
-              <span className="visually-hidden">Nuevo proyecto</span>
+              <span className="visually-hidden">{t.projects.create}</span>
             </button>
           </div>
           <a href={section} aria-current={projectId ? undefined : 'true'}>
             <i className="dot dot-all" />
-            <span>Todos</span>
+            <span>{t.projects.all}</span>
           </a>
           {projects?.map(({ id, name, color }) => (
             <a
@@ -140,17 +141,17 @@ export function Workspace() {
         <header className="toolbar">
           <h2 id="page-title" tabIndex={-1}>
             {project && <i className={`dot dot-${project.color}`} />}
-            {project?.name ?? (section === '#resumen' ? 'Resumen' : 'Tus tareas')}
+            {project?.name ?? (section === '#resumen' ? t.sections.overview : t.tasks.title)}
           </h2>
           {project && (
             <button
               type="button"
               className="icon"
-              title="Editar proyecto"
+              title={t.projects.edit}
               onClick={() => openDialog(() => setEditing(project))}
             >
               <Pencil aria-hidden="true" />
-              <span className="visually-hidden">Editar proyecto</span>
+              <span className="visually-hidden">{t.projects.edit}</span>
             </button>
           )}
           <div className="toolbar-end">
@@ -161,8 +162,8 @@ export function Workspace() {
                   <input
                     ref={searchBox}
                     type="search"
-                    aria-label="Buscar tareas"
-                    placeholder="Buscar"
+                    aria-label={t.tasks.searchLabel}
+                    placeholder={t.tasks.search}
                     maxLength={100}
                     value={text}
                     onChange={(event) => setText(event.target.value)}
@@ -170,14 +171,14 @@ export function Workspace() {
                   <kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd>
                 </div>
                 <select
-                  aria-label="Filtrar por prioridad"
+                  aria-label={t.tasks.priorityFilter}
                   value={priority ?? ''}
                   onChange={(event) => setPriority((event.target.value || null) as typeof priority)}
                 >
-                  <option value="">Toda prioridad</option>
-                  {PRIORITIES.map(({ id, label }) => (
+                  <option value="">{t.tasks.anyPriority}</option>
+                  {PRIORITIES.map((id) => (
                     <option key={id} value={id}>
-                      {label}
+                      {t.fields.priorities[id]}
                     </option>
                   ))}
                 </select>
@@ -189,7 +190,7 @@ export function Workspace() {
               onClick={() => openDialog(() => setCreating(true))}
             >
               <Plus aria-hidden="true" />
-              Nueva tarea
+              {t.tasks.create}
             </button>
           </div>
         </header>
@@ -224,12 +225,13 @@ function Account() {
   const me = useQuery({ queryKey: ['me'], queryFn: ({ signal }) => getMe(signal) });
   const signOut = useMutation({
     mutationFn: logout,
-    onError: (error) => notify(`No pudimos cerrar tu sesión. ${describeError(error)}`, true),
+    onError: (error) => notify(`${t.session.signOutFailed} ${describeError(error)}`, true),
   });
   const email = me.data?.email;
   return (
     <div className="account">
       <ThemeSwitch />
+      <LanguageSwitch />
       {email && (
         <p className="user" title={email}>
           <span className="avatar" aria-hidden="true">
@@ -241,13 +243,13 @@ function Account() {
       <button
         type="button"
         className="icon sign-out"
-        title="Cerrar sesión"
+        title={t.session.signOut}
         aria-disabled={signOut.isPending}
         onClick={() => signOut.isPending || signOut.mutate()}
       >
         <LogOut aria-hidden="true" />
         <span className="visually-hidden">
-          {signOut.isPending ? 'Cerrando sesión…' : 'Cerrar sesión'}
+          {signOut.isPending ? t.session.signingOut : t.session.signOut}
         </span>
       </button>
     </div>

@@ -3,8 +3,8 @@ import { useRef } from 'react';
 import { placeTask, type Task, type TaskStatus } from '../api';
 import { describeError } from '../format';
 import { hasStatus } from '../http';
+import { t } from '../i18n';
 import { useNotify } from '../notify';
-import { STATUS_LABELS } from './labels';
 import { useTaskCache } from './useTaskCache';
 
 interface Move {
@@ -34,17 +34,17 @@ export function useMoveTask() {
       cache.replace(updated);
       notify(
         updated.status === task.status
-          ? `«${updated.title}» cambió de lugar.`
-          : `«${updated.title}» pasó a ${STATUS_LABELS[updated.status].toLowerCase()}.`,
+          ? t.tasks.reordered(updated.title)
+          : t.tasks.moved(updated.title, t.fields.statuses[updated.status]),
       );
     },
     onError: async (error, { task }, context) => {
       cache.replace(task, context?.previous);
-      if (hasStatus(error, 404)) return notify(`«${task.title}» ya no existe.`, true);
+      if (hasStatus(error, 404)) return notify(t.tasks.gone(task.title), true);
       if (!hasStatus(error, 409)) {
-        return notify(`No pudimos mover «${task.title}». ${describeError(error)}`, true);
+        return notify(`${t.tasks.moveFailed(task.title)} ${describeError(error)}`, true);
       }
-      notify('El tablero cambió desde otro lugar. Revisa cómo está ahora.', true);
+      notify(t.tasks.boardChanged, true);
     },
     onSettled: (_data, _error, { task }) => {
       moving.current.delete(task.id);

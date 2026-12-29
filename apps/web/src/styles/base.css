@@ -261,6 +261,12 @@ textarea {
   color: var(--muted);
 }
 
+.language-switch button,
+.theme-switch button {
+  padding: 0 0.4375rem;
+  font-size: 0.75rem;
+}
+
 .segmented button:hover {
   color: var(--text);
 }

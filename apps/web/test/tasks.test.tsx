@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { Task } from '../src/api';
@@ -443,6 +443,29 @@ test('the chosen theme is applied and remembered', async () => {
   await click('Como el sistema');
   expect(document.documentElement.dataset.theme).toBeUndefined();
   expect(localStorage.getItem('taskflow.theme')).toBeNull();
+});
+
+test('the language changes at once, keeps the draft and is remembered', async () => {
+  api.on('GET /tasks', ({ query }) =>
+    query.get('status') === 'pending' ? page(task({ dueDate: '2020-01-15' })) : page(),
+  );
+  await openApp();
+  await screen.findByText(/^Venció el 15/);
+  await userEvent.type(await quickAdd(), 'Borrador');
+
+  await click('English');
+
+  await screen.findByRole('heading', { name: 'Your tasks' });
+  screen.getByText(/^Was due Jan 15/);
+  screen.getByRole('region', { name: 'In progress' });
+  expect(screen.getByLabelText<HTMLInputElement>('Add a pending task').value).toBe('Borrador');
+  expect(document.documentElement.lang).toBe('en');
+
+  cleanup();
+  await openApp();
+  await screen.findByRole('heading', { name: 'Your tasks' });
+  await click('Español');
+  await screen.findByRole('heading', { name: 'Tus tareas' });
 });
 
 test.each([

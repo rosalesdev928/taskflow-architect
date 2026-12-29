@@ -120,6 +120,21 @@ test('an edit made on an old version is not saved silently', async ({ page, cont
   await expect(column(page, 'En progreso').getByRole('heading', { name: 'Editada' })).toBeVisible();
 });
 
+test('the whole interface is available in English', async ({ page }) => {
+  await signUp(page);
+  await createTask(page, 'Traducir');
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.getByRole('heading', { name: 'Your tasks' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await open(page, 'Traducir');
+  await expect(page.getByRole('dialog', { name: 'Edit task' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
+
 test('users do not see the tasks of others', async ({ page, browser }) => {
   await signUp(page);
   await createTask(page, 'Privada');

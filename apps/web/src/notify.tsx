@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import { t } from './i18n';
 
 interface Notice {
   text: string;
@@ -33,7 +34,7 @@ export function Notifications({ children }: { children: ReactNode }) {
             <p>{notice.text}</p>
             <button type="button" className="icon" onClick={() => setNotice(null)}>
               <X aria-hidden="true" />
-              <span className="visually-hidden">Cerrar aviso</span>
+              <span className="visually-hidden">{t.common.closeNotice}</span>
             </button>
           </div>
         )}

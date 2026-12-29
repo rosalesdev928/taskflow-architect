@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { deleteProject, type Project, type ProjectColor, saveProject } from '../api';
 import { describeError, rejectedField } from '../format';
 import { hasStatus } from '../http';
+import { t } from '../i18n';
 import { useNotify } from '../notify';
 import { TASKS_KEY } from '../tasks/useTaskCache';
 import { DeleteButton, Dialog, ErrorNotice, Field } from '../ui';
@@ -26,7 +27,7 @@ export function ProjectDialog({ project, onClose, onSaved, onDeleted }: ProjectD
     mutationFn: saveProject,
     onSuccess: async (saved) => {
       await refresh();
-      notify(project ? 'Guardamos los cambios.' : `Creaste el proyecto «${saved.name}».`);
+      notify(project ? t.common.saved : t.projects.created(saved.name));
       onSaved(saved);
     },
   });
@@ -46,26 +47,22 @@ export function ProjectDialog({ project, onClose, onSaved, onDeleted }: ProjectD
   }
 
   return (
-    <Dialog title={project ? 'Editar proyecto' : 'Nuevo proyecto'} onClose={onClose} isSmall>
+    <Dialog title={project ? t.projects.edit : t.projects.create} onClose={onClose} isSmall>
       <form id="project-form" className="stack" onSubmit={submit} noValidate>
         <Field
           id="project-name"
           name="name"
-          label="Nombre"
+          label={t.projects.name}
           maxLength={60}
           required
           autoComplete="off"
           defaultValue={project?.name}
-          error={
-            unnamed || rejectedField(save.error, 'name')
-              ? 'Escribe un nombre de hasta 60 caracteres.'
-              : undefined
-          }
+          error={unnamed || rejectedField(save.error, 'name') ? t.projects.nameError : undefined}
         />
         <fieldset className="colors">
-          <legend>Color</legend>
-          {PROJECT_COLORS.map(({ id, label }) => (
-            <label key={id} title={label}>
+          <legend>{t.projects.color}</legend>
+          {PROJECT_COLORS.map((id) => (
+            <label key={id} title={t.projects.colors[id]}>
               <input
                 className="color-choice"
                 type="radio"
@@ -74,7 +71,7 @@ export function ProjectDialog({ project, onClose, onSaved, onDeleted }: ProjectD
                 defaultChecked={id === (project?.color ?? 'blue')}
               />
               <i className={`dot dot-${id}`} />
-              <span className="visually-hidden">{label}</span>
+              <span className="visually-hidden">{t.projects.colors[id]}</span>
             </label>
           ))}
         </fieldset>
@@ -82,9 +79,9 @@ export function ProjectDialog({ project, onClose, onSaved, onDeleted }: ProjectD
       {save.isError && (
         <ErrorNotice>
           {hasStatus(save.error, 409)
-            ? 'Llegaste al máximo de proyectos. Elimina uno para crear otro.'
+            ? t.projects.tooMany
             : hasStatus(save.error, 404)
-              ? 'Este proyecto ya no existe.'
+              ? t.projects.missing
               : describeError(save.error)}
         </ErrorNotice>
       )}
@@ -95,16 +92,16 @@ export function ProjectDialog({ project, onClose, onSaved, onDeleted }: ProjectD
           className="primary"
           aria-disabled={save.isPending}
         >
-          {save.isPending ? 'Guardando…' : project ? 'Guardar cambios' : 'Crear proyecto'}
+          {save.isPending ? t.common.saving : project ? t.common.save : t.projects.submit}
         </button>
         {project && (
           <DeleteButton
-            question="¿Eliminar este proyecto? Sus tareas se conservan, sin proyecto."
-            missing="Este proyecto ya no existe."
+            question={t.projects.removeQuestion}
+            missing={t.projects.missing}
             onConfirm={() => deleteProject(project.id)}
             onDeleted={async () => {
               await Promise.all([refresh(), client.invalidateQueries({ queryKey: [TASKS_KEY] })]);
-              notify(`Eliminaste el proyecto «${project.name}».`);
+              notify(t.projects.removed(project.name));
               onDeleted();
             }}
           />

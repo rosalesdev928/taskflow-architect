@@ -3,6 +3,7 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { listTasks, type Task, type TaskFilters, type TaskStatus } from '../api';
 import { describeError } from '../format';
+import { t } from '../i18n';
 import { ErrorNotice } from '../ui';
 import type { DropPlace } from './dropPlace';
 import { type TaskActions, TaskCard } from './TaskCard';
@@ -71,21 +72,18 @@ export function TaskList({
     <>
       {list.isPending && (
         <div className="skeletons" role="status">
-          <span className="visually-hidden">Cargando tareas…</span>
+          <span className="visually-hidden">{t.tasks.loading}</span>
           <i />
           <i />
         </div>
       )}
       {list.isError && !list.isFetchNextPageError && (
         <ErrorNotice onRetry={() => void list.refetch()}>
-          {list.data ? 'No pudimos actualizar la lista. ' : 'No pudimos cargar tus tareas. '}
-          {describeError(list.error)}
+          {list.data ? t.tasks.refreshFailed : t.tasks.loadFailed} {describeError(list.error)}
         </ErrorNotice>
       )}
       {list.isSuccess && tasks.length === 0 && (
-        <p className="empty">
-          {filters.search || filters.priority ? 'Ninguna tarea coincide con tu búsqueda.' : empty}
-        </p>
+        <p className="empty">{filters.search || filters.priority ? t.tasks.noMatches : empty}</p>
       )}
       {tasks.length > 0 && (
         <ul
@@ -107,7 +105,7 @@ export function TaskList({
       )}
       {list.isFetchNextPageError ? (
         <ErrorNotice onRetry={loadMore}>
-          No pudimos cargar más tareas. {describeError(list.error)}
+          {t.tasks.loadMoreFailed} {describeError(list.error)}
         </ErrorNotice>
       ) : (
         list.hasNextPage && (
@@ -117,7 +115,7 @@ export function TaskList({
             aria-disabled={list.isFetchingNextPage}
             onClick={loadMore}
           >
-            {list.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
+            {list.isFetchingNextPage ? t.common.loading : t.tasks.loadMore}
           </button>
         )
       )}
@@ -127,14 +125,13 @@ export function TaskList({
 
 interface TaskColumnProps extends Omit<TaskListProps, 'isRow'> {
   status: TaskStatus;
-  title: string;
   icon: ReactNode;
   /** How many tasks there are, including those not loaded yet. */
   total: number | undefined;
   children?: ReactNode;
 }
 
-export function TaskColumn({ status, title, icon, total, children, ...list }: TaskColumnProps) {
+export function TaskColumn({ status, icon, total, children, ...list }: TaskColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
     <section
@@ -145,7 +142,7 @@ export function TaskColumn({ status, title, icon, total, children, ...list }: Ta
     >
       <div className="column-heading">
         {icon}
-        <h3 id={`column-${status}`}>{title}</h3>
+        <h3 id={`column-${status}`}>{t.tasks.columns[status]}</h3>
         {total !== undefined && <span className="count">{total}</span>}
       </div>
       {children}

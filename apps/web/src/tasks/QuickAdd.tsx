@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
+import { t } from '../i18n';
 import { ErrorNotice } from '../ui';
 import { describeCreateError } from './TaskDialog';
 import { useCreateTask } from './useCreateTask';
@@ -21,15 +22,15 @@ export function QuickAdd({ projectId }: { projectId: string | null }) {
     <form className="quick-add" onSubmit={submit}>
       <input
         ref={input}
-        aria-label="Agregar una tarea pendiente"
-        placeholder="Agregar una tarea"
+        aria-label={t.tasks.quickAddLabel}
+        placeholder={t.tasks.quickAdd}
         maxLength={200}
         autoComplete="off"
         readOnly={create.isPending}
       />
       <button type="submit" className="icon">
         <Plus aria-hidden="true" />
-        <span className="visually-hidden">Agregar</span>
+        <span className="visually-hidden">{t.tasks.add}</span>
       </button>
       {create.isError && <ErrorNotice>{describeCreateError(create.error)}</ErrorNotice>}
     </form>

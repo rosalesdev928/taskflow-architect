@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { getReport, type Report, requestReport } from '../api';
 import { describeError, formatDateTime, formatDuration } from '../format';
 import { hasStatus } from '../http';
+import { t } from '../i18n';
 import { useSession } from '../session';
 import { ErrorNotice } from '../ui';
 
@@ -52,43 +53,41 @@ export function ReportPanel() {
 
   return (
     <section className="panel report" aria-labelledby="report-title" aria-busy={waiting}>
-      <h3 id="report-title">Reporte de avance</h3>
-      <p className="meta">
-        Todas tus tareas, de cualquier proyecto, y cuánto tardas en completarlas.
-      </p>
+      <h3 id="report-title">{t.report.title}</h3>
+      <p className="meta">{t.report.about}</p>
       <button
         type="button"
         className="primary"
         aria-disabled={waiting}
         onClick={() => waiting || generate.mutate()}
       >
-        {waiting ? 'Generando…' : report ? 'Generar otro reporte' : 'Generar reporte'}
+        {waiting ? t.report.generating : report ? t.report.generateAgain : t.report.generate}
       </button>
 
       <div role="status">
-        {waiting && <p>Estamos preparando tu reporte. Puedes seguir usando la página.</p>}
+        {waiting && <p>{t.report.waiting}</p>}
         {!waiting && report?.status === 'completed' && <Metrics report={report} />}
         {stalled && !pollFailed && (
           <div className="notice">
-            <p>Tu reporte está tardando más de lo normal. Sigue en proceso.</p>
+            <p>{t.report.stalled}</p>
             <button type="button" onClick={checkAgain}>
-              Consultar de nuevo
+              {t.report.checkAgain}
             </button>
           </div>
         )}
       </div>
 
       {generate.isError && (
-        <ErrorNotice>No pudimos pedir el reporte. {describeError(generate.error)}</ErrorNotice>
-      )}
-      {!generate.isPending && report?.status === 'failed' && (
         <ErrorNotice>
-          No pudimos generar tu reporte. Genera otro para intentarlo de nuevo.
+          {t.report.requestFailed} {describeError(generate.error)}
         </ErrorNotice>
       )}
+      {!generate.isPending && report?.status === 'failed' && (
+        <ErrorNotice>{t.report.failed}</ErrorNotice>
+      )}
       {pollFailed && !generate.isPending && (
-        <ErrorNotice onRetry={checkAgain} retryLabel="Consultar de nuevo">
-          No pudimos consultar tu reporte. {describeError(poll.error)}
+        <ErrorNotice onRetry={checkAgain} retryLabel={t.report.checkAgain}>
+          {t.report.checkFailed} {describeError(poll.error)}
         </ErrorNotice>
       )}
     </section>
@@ -104,34 +103,34 @@ function Metrics({ report: { metrics, generatedAt } }: { report: Report }) {
       {total > 0 && (
         <div className="progress">
           <label htmlFor="report-progress">
-            {Math.floor((completed / total) * 100)} % completado
+            {t.report.progress(Math.floor((completed / total) * 100))}
           </label>
           <progress id="report-progress" value={completed} max={total} />
         </div>
       )}
       <dl className="metrics">
         <div>
-          <dt>Sin completar</dt>
+          <dt>{t.report.open}</dt>
           <dd>{pending}</dd>
         </div>
         <div>
-          <dt>Completadas</dt>
+          <dt>{t.report.completed}</dt>
           <dd>{completed}</dd>
         </div>
         <div className="wide">
-          <dt>Tiempo promedio para completar</dt>
+          <dt>{t.report.average}</dt>
           <dd>
             {avgResolutionSeconds === null
-              ? 'Aún no completas ninguna tarea'
+              ? t.report.noAverage
               : formatDuration(avgResolutionSeconds)}
           </dd>
         </div>
       </dl>
       <div className="meta">
         <p>
-          Generado: <time dateTime={generatedAt}>{formatDateTime(generatedAt)}</time>
+          {t.report.generatedAt} <time dateTime={generatedAt}>{formatDateTime(generatedAt)}</time>
         </p>
-        <p>Puede no incluir cambios de los últimos segundos.</p>
+        <p>{t.report.delay}</p>
       </div>
     </>
   );

@@ -2,7 +2,8 @@ import { useDraggable } from '@dnd-kit/core';
 import { AlignLeft, ArrowUpToLine, Circle, CircleCheck, Play } from 'lucide-react';
 import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
 import type { Task, TaskStatus } from '../api';
-import { DueMark, Label, PriorityMark, ProjectMark, STATUS_LABELS, StepsMark } from './labels';
+import { t } from '../i18n';
+import { DueMark, Label, PriorityMark, ProjectMark, StepsMark } from './labels';
 
 export interface TaskActions {
   open: (task: Task) => void;
@@ -85,7 +86,7 @@ export function CardContent({
       >
         {done ? <CircleCheck aria-hidden="true" /> : <Circle aria-hidden="true" />}
         <span className="visually-hidden">
-          {done ? 'Reabrir' : 'Completar'} «{task.title}»
+          {done ? t.tasks.reopen(task.title) : t.tasks.complete(task.title)}
         </span>
       </button>
       <div className="card-body">
@@ -110,15 +111,15 @@ export function CardContent({
         )}
         <div className="marks">
           {isRow && (
-            <span className={`status status-${task.status}`}>{STATUS_LABELS[task.status]}</span>
+            <span className={`status status-${task.status}`}>{t.fields.statuses[task.status]}</span>
           )}
           <PriorityMark priority={task.priority} />
           <DueMark task={task} />
           <StepsMark steps={task.checklist} />
           {task.description && (
-            <span className="mark description-mark" title="Tiene descripción">
+            <span className="mark description-mark" title={t.fields.hasDescription}>
               <AlignLeft aria-hidden="true" />
-              <span className="visually-hidden">Tiene descripción</span>
+              <span className="visually-hidden">{t.fields.hasDescription}</span>
             </span>
           )}
           {showProject && <ProjectMark id={task.projectId} />}
@@ -129,22 +130,22 @@ export function CardContent({
           <button
             type="button"
             className="icon"
-            title="Mover al inicio"
+            title={t.tasks.toTop}
             onClick={() => actions.move(task, task.status)}
           >
             <ArrowUpToLine aria-hidden="true" />
-            <span className="visually-hidden">Mover «{task.title}» al inicio</span>
+            <span className="visually-hidden">{t.tasks.taskToTop(task.title)}</span>
           </button>
         )}
         {task.status === 'pending' && (
           <button
             type="button"
             className="icon"
-            title="Empezar"
+            title={t.tasks.start}
             onClick={() => actions.move(task, 'in_progress')}
           >
             <Play aria-hidden="true" />
-            <span className="visually-hidden">Empezar «{task.title}»</span>
+            <span className="visually-hidden">{t.tasks.startTask(task.title)}</span>
           </button>
         )}
       </div>

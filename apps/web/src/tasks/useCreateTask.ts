@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { createTask, type TaskContent } from '../api';
 import { hasStatus } from '../http';
+import { t } from '../i18n';
 import { useNotify } from '../notify';
 import { useTaskCache } from './useTaskCache';
 
@@ -25,7 +26,7 @@ export function useCreateTask(onCreated: () => void) {
     onSuccess: (task) => {
       submission.current = null;
       cache.replace(task);
-      notify(`Creaste «${task.title}».`);
+      notify(t.tasks.created(task.title));
       onCreated();
       void cache.refresh();
     },
