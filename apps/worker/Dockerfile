@@ -7,7 +7,10 @@ COPY apps/worker/src src
 RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.14-slim-trixie
-RUN useradd --system --uid 10001 --no-create-home worker
+# Security updates newer than the base image, and no package manager at run time.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+  && pip uninstall --yes --root-user-action=ignore pip \
+  && useradd --system --uid 10001 --no-create-home worker
 COPY --from=build /app/.venv /app/.venv
 COPY contracts /contracts
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 CONTRACTS_DIR=/contracts

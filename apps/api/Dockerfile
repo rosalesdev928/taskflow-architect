@@ -18,6 +18,9 @@ RUN npm ci --omit=dev --no-audit --no-fund -w @taskflow/api
 
 FROM node:26-alpine
 ENV NODE_ENV=production
+# Security updates newer than the base image, and no package manager at run time.
+RUN apk upgrade --no-cache \
+  && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /repo
 COPY --from=dependencies /repo/node_modules node_modules
 COPY contracts contracts

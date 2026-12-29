@@ -67,16 +67,37 @@ jobs:
           persist-credentials: false
       - run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.30.1 git /repo --redact --no-banner
 
-  infra:
+  system:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: shellcheck infra/postgres/*.sh infra/scripts/*.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: shellcheck infra/*/*.sh
       - run: infra/scripts/init-env.sh
+      # The tests create many accounts from one address.
       - run: docker compose up --build --wait --wait-timeout 180
+        env:
+          RATE_LIMIT_AUTH: 5000
+          RATE_LIMIT_DEFAULT: 5000
       - run: bash infra/scripts/check-infra.sh
+      - name: Scan images
+        run: |
+          for image in taskflow-api taskflow-worker taskflow-web; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$RUNNER_TEMP/trivy:/root/.cache" aquasec/trivy:0.77.0 image --quiet \
+              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
+          done
+      - name: Black-box tests
+        run: uv run --locked pytest
+        working-directory: tests/blackbox
+      - name: Browser tests
+        run: npm ci && npx playwright install --with-deps chromium && npm test
+        working-directory: tests/e2e
       - if: failure()
         run: docker compose logs --no-color
