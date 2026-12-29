@@ -12,9 +12,20 @@ export interface TaskQuery {
   limit: number;
 }
 
+export interface Idempotency {
+  key: string;
+  /** Identifies the content of the request that used the key. */
+  fingerprint: string;
+}
+
+export type InsertResult = { task: Task; created: boolean };
+
 export interface TaskRepository {
-  /** Returns the original task when the user already used this idempotency key. */
-  insert(task: Task, idempotencyKey?: string): Promise<{ task: Task; created: boolean }>;
+  /**
+   * Returns the original task when the user repeats a request, or 'key_reused'
+   * when the same key arrives with different content.
+   */
+  insert(task: Task, idempotency?: Idempotency): Promise<InsertResult | 'key_reused'>;
   find(userId: string, id: string): Promise<Task | null>;
   /** Newest first. */
   list(query: TaskQuery): Promise<Task[]>;

@@ -60,6 +60,11 @@ const migrations: Record<string, Migration> = {
       `.execute(db);
     },
   },
+  '002_idempotency_fingerprint': {
+    async up(db) {
+      await sql`ALTER TABLE app.tasks ADD COLUMN idempotency_fingerprint text`.execute(db);
+    },
+  },
 };
 
 /** Applies pending migrations and returns their names. */

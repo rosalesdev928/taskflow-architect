@@ -1,27 +1,41 @@
 import { type Selectable, sql } from 'kysely';
+import { AppError } from '../../shared/domain/app-error.js';
 import type { Database, Db } from '../../shared/infrastructure/database.js';
-import type { TaskQuery, TaskRepository } from '../application/ports.js';
+import type { Idempotency, InsertResult, TaskQuery, TaskRepository } from '../application/ports.js';
 import type { Task } from '../domain/task.js';
+
+const MAX_INSERT_ATTEMPTS = 3;
 
 export class KyselyTaskRepository implements TaskRepository {
   constructor(private readonly db: Db) {}
 
-  async insert(task: Task, idempotencyKey?: string): Promise<{ task: Task; created: boolean }> {
-    const inserted = await this.db
-      .insertInto('app.tasks')
-      .values({ ...toRow(task), idempotency_key: idempotencyKey ?? null })
-      .onConflict((conflict) => conflict.columns(['user_id', 'idempotency_key']).doNothing())
-      .returning('id')
-      .executeTakeFirst();
-    if (inserted) return { task, created: true };
+  async insert(task: Task, idempotency?: Idempotency): Promise<InsertResult | 'key_reused'> {
+    // Another pass is needed only if the original task is deleted between both statements.
+    for (let attempt = 0; attempt < MAX_INSERT_ATTEMPTS; attempt++) {
+      const inserted = await this.db
+        .insertInto('app.tasks')
+        .values({
+          ...toRow(task),
+          idempotency_key: idempotency?.key ?? null,
+          idempotency_fingerprint: idempotency?.fingerprint ?? null,
+        })
+        .onConflict((conflict) => conflict.columns(['user_id', 'idempotency_key']).doNothing())
+        .returning('id')
+        .executeTakeFirst();
+      if (inserted || !idempotency) return { task, created: true };
 
-    const original = await this.db
-      .selectFrom('app.tasks')
-      .selectAll()
-      .where('user_id', '=', task.userId)
-      .where('idempotency_key', '=', idempotencyKey ?? null)
-      .executeTakeFirstOrThrow();
-    return { task: toTask(original), created: false };
+      const original = await this.db
+        .selectFrom('app.tasks')
+        .selectAll()
+        .where('user_id', '=', task.userId)
+        .where('idempotency_key', '=', idempotency.key)
+        .executeTakeFirst();
+      if (original) {
+        if (original.idempotency_fingerprint !== idempotency.fingerprint) return 'key_reused';
+        return { task: toTask(original), created: false };
+      }
+    }
+    throw new AppError('conflict', 'The task is being deleted; try again');
   }
 
   async find(userId: string, id: string): Promise<Task | null> {

@@ -81,6 +81,36 @@ describe('idempotency key', () => {
     expect((await request('GET', '/tasks')).body.items).toHaveLength(1);
   });
 
+  it('rejects a key reused with different content', async () => {
+    const headers = { 'idempotency-key': randomUUID() };
+    const send = (body: object) => request('POST', '/tasks', body, headers);
+    const first = await send({ title: 'first' });
+    expect((await send({ title: 'second' })).status).toBe(422);
+    expect((await send({ title: 'first', description: 'more' })).status).toBe(422);
+
+    // The comparison is with the original request, not with the edited task.
+    await request('PATCH', `/tasks/${first.body.id}`, { version: 1, title: 'edited' });
+    expect(await send({ title: 'first' })).toMatchObject({
+      status: 200,
+      body: { title: 'edited' },
+    });
+  });
+
+  it('survives the task being deleted during a retry', async () => {
+    const results: number[] = [];
+    for (let round = 0; round < 40; round++) {
+      const headers = { 'idempotency-key': randomUUID() };
+      const send = () => request('POST', '/tasks', { title: 'once' }, headers);
+      const { body } = await send();
+      const [, ...retries] = await Promise.all([
+        request('DELETE', `/tasks/${body.id}`),
+        ...Array.from({ length: 6 }, send),
+      ]);
+      results.push(...retries.map((retry) => retry.status));
+    }
+    expect(results.filter((status) => status !== 200 && status !== 201)).toEqual([]);
+  });
+
   it('is private to each user', async () => {
     const headers = { 'idempotency-key': 'shared-key' };
     const { request: other } = await signUp(app);

@@ -24,6 +24,7 @@ import {
   ApiOkResponse,
   ApiTags,
   ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import type { FastifyReply } from 'fastify';
 import { AppError } from '../../shared/domain/app-error.js';
@@ -61,7 +62,8 @@ export class TasksController {
   @Post()
   @ApiHeader({ name: 'Idempotency-Key', required: false })
   @ApiCreatedResponse({ type: TaskResponse })
-  @ApiOkResponse({ type: TaskResponse, description: 'The key was already used; original task' })
+  @ApiOkResponse({ type: TaskResponse, description: 'Repeated request; original task' })
+  @ApiUnprocessableEntityResponse({ description: 'The key was used for a different task' })
   async create(
     @UserId() userId: string,
     @Body() body: CreateTaskDto,
