@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./events.v1.schema.json": "./events.v1.schema.json"
+    "./events.v1.schema.json": "./events.v1.schema.json",
+    "./messaging.v1.json": "./messaging.v1.json"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
