@@ -1,0 +1,25 @@
+[Unit]
+Description=TaskFlow
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=taskflow
+SupplementaryGroups=docker
+WorkingDirectory=/opt/taskflow
+# Docker keeps its client settings here; the home directory is read-only.
+Environment=DOCKER_CONFIG=/var/cache/taskflow
+CacheDirectory=taskflow
+ExecStart=/usr/bin/docker compose up --build --detach --wait --remove-orphans
+ExecStop=/usr/bin/docker compose stop
+TimeoutStartSec=15min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

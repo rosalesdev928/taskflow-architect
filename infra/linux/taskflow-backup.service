@@ -1,0 +1,18 @@
+[Unit]
+Description=TaskFlow database backup
+Requires=docker.service
+After=taskflow.service
+
+[Service]
+Type=oneshot
+User=taskflow
+SupplementaryGroups=docker
+WorkingDirectory=/opt/taskflow
+Environment=DOCKER_CONFIG=/var/cache/taskflow BACKUP_DIR=/var/backups/taskflow
+CacheDirectory=taskflow
+ReadWritePaths=/var/backups/taskflow
+ExecStart=/opt/taskflow/infra/linux/backup.sh
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
