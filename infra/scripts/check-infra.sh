@@ -55,7 +55,8 @@ if [ -n "$(docker compose ps -q web)" ]; then
   docker compose exec -T web wget -qO /dev/null --header 'X-Forwarded-For: 203.0.113.77' \
     http://127.0.0.1:8080/ || status=$?
   sleep 1
-  if docker compose logs --since 1m web | grep -q '203\.0\.113\.77'; then status=1; fi
+  logs=$(docker compose logs --since 1m web)
+  [[ $logs != *203.0.113.77* ]] || status=1
   report "nginx ignores the address that a client claims" 0 "$status"
 fi
 
