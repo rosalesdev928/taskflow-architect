@@ -12,6 +12,7 @@ if hits == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
 return {hits, redis.call('PTTL', KEYS[1])}
 `;
 const REDIS_TIMEOUT_MS = 250;
+const MAX_LOCAL_KEYS = 10_000;
 
 /** Fixed window counter shared through Redis, or kept per process while Redis is down. */
 export class RateLimiter {
@@ -52,12 +53,16 @@ export class RateLimiter {
 
   private hitLocal(key: string, windowMs: number): [number, number] {
     const now = Date.now();
-    if (this.local.size > 10_000) {
-      for (const [stored, { resetsAt }] of this.local)
-        if (resetsAt <= now) this.local.delete(stored);
+    if (this.local.size >= MAX_LOCAL_KEYS && !this.local.has(key)) {
+      // Bounded memory at a constant cost: the oldest counter makes room.
+      const [oldest] = this.local.keys();
+      if (oldest !== undefined) this.local.delete(oldest);
     }
     let entry = this.local.get(key);
-    if (!entry || entry.resetsAt <= now) entry = { hits: 0, resetsAt: now + windowMs };
+    if (!entry || entry.resetsAt <= now) {
+      entry = { hits: 0, resetsAt: now + windowMs };
+      this.local.delete(key);
+    }
     entry.hits += 1;
     this.local.set(key, entry);
     return [entry.hits, entry.resetsAt - now];
