@@ -1,8 +1,8 @@
 import type { Clock } from '../../shared/application/clock.js';
 import type { UnitOfWork } from '../../shared/application/unit-of-work.js';
 import { AppError } from '../../shared/domain/app-error.js';
-import { taskDeletedEvent } from '../domain/task-events.js';
 import type { TaskStores } from './ports.js';
+import { taskDeletedEvent } from './task-events.js';
 
 export class DeleteTask {
   constructor(

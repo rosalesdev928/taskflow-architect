@@ -4,8 +4,8 @@ import type { UnitOfWork } from '../../shared/application/unit-of-work.js';
 import { AppError } from '../../shared/domain/app-error.js';
 import { TRACKED_FIELDS } from '../domain/activity.js';
 import { createTask, type NewTask, type Task } from '../domain/task.js';
-import { taskEvent } from '../domain/task-events.js';
 import type { InsertResult, TaskStores } from './ports.js';
+import { taskEvent } from './task-events.js';
 
 export interface CreateTaskInput extends Omit<NewTask, 'id'> {
   idempotencyKey?: string | undefined;

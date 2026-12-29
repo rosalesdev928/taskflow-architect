@@ -10,9 +10,8 @@ import {
   type TaskChanges,
   type TaskStatus,
 } from '../domain/task.js';
-import { taskEvent } from '../domain/task-events.js';
-import { GetTask } from './get-task.js';
 import type { TaskStores } from './ports.js';
+import { taskEvent } from './task-events.js';
 
 interface TaskRef {
   userId: string;
@@ -30,7 +29,8 @@ async function modify(
   ref: TaskRef,
   change: (task: Task) => Task | Promise<Task>,
 ): Promise<Task> {
-  const current = await new GetTask(tasks).execute(ref.userId, ref.id);
+  const current = await tasks.findForUpdate(ref.userId, ref.id);
+  if (!current) throw new AppError('not_found', 'Task not found');
   if (current.version !== ref.version) throw stale();
   const updated = await change(current);
   if (!(await tasks.update(updated, ref.version))) throw stale();

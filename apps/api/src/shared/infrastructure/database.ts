@@ -1,4 +1,4 @@
-import { type ColumnType, type Generated, Kysely, PostgresDialect } from 'kysely';
+import { type ColumnType, type Generated, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { AppConfig } from '../../config.js';
 import type { ProjectColor } from '../../projects/domain/project.js';
@@ -101,4 +101,9 @@ export function createDb(config: AppConfig['db'], onConnectionError: (error: Err
   pool.on('connect', (client) => client.on('error', onConnectionError));
   pool.on('error', () => undefined); // Already reported by the client's own listener.
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+}
+
+/** Makes the transactions of a user that take this lock run one after another. */
+export async function lockForUser(tx: Db, userId: string): Promise<void> {
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))`.execute(tx);
 }

@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsString, MaxLength, MinLength } from 'class-validator';
-import { IfPresent, NoNul } from '../../shared/http/validation.js';
+import { IfPresent, Storable } from '../../shared/http/validation.js';
 import { PROJECT_COLORS, type Project, type ProjectColor } from '../domain/project.js';
 
 export class CreateProjectDto {
@@ -8,7 +8,7 @@ export class CreateProjectDto {
   @IsString()
   @MinLength(1)
   @MaxLength(60)
-  @NoNul()
+  @Storable()
   name!: string;
 
   @ApiPropertyOptional({ enum: PROJECT_COLORS, default: 'blue' })
@@ -23,7 +23,7 @@ export class EditProjectDto {
   @IsString()
   @MinLength(1)
   @MaxLength(60)
-  @NoNul()
+  @Storable()
   name?: string;
 
   @ApiPropertyOptional({ enum: PROJECT_COLORS })

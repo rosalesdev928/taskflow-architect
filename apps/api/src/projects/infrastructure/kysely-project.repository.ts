@@ -1,18 +1,22 @@
 import { type Selectable, sql } from 'kysely';
-import type { Database, Db } from '../../shared/infrastructure/database.js';
+import { type Database, type Db, lockForUser } from '../../shared/infrastructure/database.js';
 import type { ProjectRepository } from '../application/projects.js';
 import type { Project } from '../domain/project.js';
 
 export class KyselyProjectRepository implements ProjectRepository {
   constructor(private readonly db: Db) {}
 
-  async insert({ id, userId, name, color, createdAt }: Project, limit: number): Promise<boolean> {
-    const result = await sql`
-      INSERT INTO app.projects (id, user_id, name, color, created_at)
-      SELECT ${id}::uuid, ${userId}::uuid, ${name}, ${color}, ${createdAt}::timestamptz
-      WHERE (SELECT count(*) FROM app.projects WHERE user_id = ${userId}::uuid) < ${limit}
-    `.execute(this.db);
-    return result.numAffectedRows === 1n;
+  insert({ id, userId, name, color, createdAt }: Project, limit: number): Promise<boolean> {
+    return this.db.transaction().execute(async (tx) => {
+      // Two requests at once would count the same projects and both would fit.
+      await lockForUser(tx, userId);
+      const result = await sql`
+        INSERT INTO app.projects (id, user_id, name, color, created_at)
+        SELECT ${id}::uuid, ${userId}::uuid, ${name}, ${color}, ${createdAt}::timestamptz
+        WHERE (SELECT count(*) FROM app.projects WHERE user_id = ${userId}::uuid) < ${limit}
+      `.execute(tx);
+      return result.numAffectedRows === 1n;
+    });
   }
 
   async find(userId: string, id: string): Promise<Project | null> {

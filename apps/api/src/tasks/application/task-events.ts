@@ -1,5 +1,5 @@
 import type { IntegrationEvent, TaskEventType } from '../../shared/application/events.js';
-import type { Task } from './task.js';
+import type { Task } from '../domain/task.js';
 
 export function taskEvent(
   type: Exclude<TaskEventType, 'task.deleted'>,

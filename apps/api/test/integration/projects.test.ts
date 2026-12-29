@@ -61,6 +61,19 @@ describe('projects', () => {
     expect((await request('GET', `/tasks/${id}`)).body.version).toBe(1);
   });
 
+  it('can be deleted while their tasks change', async () => {
+    for (let i = 0; i < 20; i++) {
+      const { id: projectId } = await createProject();
+      const { id } = await createTask('busy', { projectId });
+      const [change] = await Promise.all([
+        request('PATCH', `/tasks/${id}/status`, { version: 1, status: 'completed' }),
+        request('DELETE', `/projects/${projectId}`),
+      ]);
+      expect(change.status).toBe(200);
+      expect((await request('GET', `/tasks/${id}`)).body.projectId).toBeNull();
+    }
+  });
+
   it.each([{ name: ' ' }, { name: 'x'.repeat(61) }, { name: 'a', color: 'pink' }, {}])(
     'reject %j',
     async (body) => {
@@ -69,8 +82,11 @@ describe('projects', () => {
   );
 
   it('are limited to 50', async () => {
-    for (let i = 0; i < 50; i++) await createProject(`p${i}`);
-    expect((await request('POST', '/projects', { name: 'one more' })).status).toBe(409);
+    for (let i = 0; i < 49; i++) await createProject(`p${i}`);
+    const attempts = await Promise.all(
+      Array.from({ length: 8 }, () => request('POST', '/projects', { name: 'the last one' })),
+    );
+    expect(attempts.map(({ status }) => status).sort()).toEqual([201, ...Array(7).fill(409)]);
   });
 });
 
@@ -111,6 +127,34 @@ describe('order', () => {
     }
     const cursor = (await request('GET', '/tasks?limit=2')).body.nextCursor;
     expect(await titles(`cursor=${cursor}`)).toEqual(['x']);
+  });
+
+  it('keeps the place in the whole list when the new column is empty', async () => {
+    await createTask('a');
+    const b = await createTask('b');
+    await createTask('c');
+    await place(b, null, 'in_progress');
+    expect(await titles()).toEqual(['c', 'b', 'a']);
+  });
+
+  it('gives simultaneous moves different positions', async () => {
+    const tasks = [await createTask('a'), await createTask('b'), await createTask('c')];
+    const last = await createTask('last');
+    await place(last, null, 'completed');
+    await Promise.all(tasks.map((task) => place(task, null, 'completed')));
+
+    // Between two equal positions there would be no room.
+    const [first, second, third] = await titles('status=completed');
+    const middle = tasks.find(({ title }) => title === second);
+    const moved = tasks.find(({ title }) => title === third);
+    await place({ ...moved, version: 2 }, middle.id, 'completed');
+    expect(await titles('status=completed')).toEqual([first, second, third, 'last']);
+    await place(
+      { ...last, version: 2 },
+      tasks.find(({ title }) => title === first).id,
+      'completed',
+    );
+    expect(await titles('status=completed')).toEqual([first, 'last', second, third]);
   });
 
   it('changes the column too, and refuses a neighbor that is not there', async () => {

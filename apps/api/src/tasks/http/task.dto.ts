@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -7,6 +8,7 @@ import {
   IsIn,
   IsInt,
   IsISO8601,
+  IsObject,
   IsString,
   IsTimeZone,
   IsUUID,
@@ -19,7 +21,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { IfPresent, NoNul } from '../../shared/http/validation.js';
+import { IfPresent, Storable } from '../../shared/http/validation.js';
 import type { TaskSummary } from '../application/ports.js';
 import { type Activity, TRACKED_FIELDS, type TrackedField } from '../domain/activity.js';
 import {
@@ -39,7 +41,7 @@ export class ChecklistItemDto {
   @ApiProperty({ minLength: 1, maxLength: 200 })
   @IsString()
   @Length(1, 200)
-  @NoNul()
+  @Storable()
   text!: string;
 
   @ApiProperty()
@@ -47,22 +49,16 @@ export class ChecklistItemDto {
   done!: boolean;
 }
 
-export class CreateTaskDto {
-  @ApiProperty({ minLength: 1, maxLength: 200 })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(200)
-  @NoNul()
-  title!: string;
-
+/** What a task can have besides its title, when it is created and when it is edited. */
+class TaskDetailsDto {
   @ApiPropertyOptional({ maxLength: 2000 })
   @IfPresent()
   @IsString()
   @MaxLength(2000)
-  @NoNul()
+  @Storable()
   description?: string;
 
-  @ApiPropertyOptional({ enum: TASK_PRIORITIES, default: 'medium' })
+  @ApiPropertyOptional({ enum: TASK_PRIORITIES, description: 'A new task is medium without it' })
   @IfPresent()
   @IsIn(TASK_PRIORITIES)
   priority?: TaskPriority;
@@ -83,13 +79,15 @@ export class CreateTaskDto {
   @ArrayMaxSize(MAX_LABELS)
   @IsString({ each: true })
   @Length(1, 30, { each: true })
-  @NoNul({ each: true })
+  @Storable({ each: true })
   labels?: string[];
 
   @ApiPropertyOptional({ type: [ChecklistItemDto], maxItems: MAX_CHECKLIST_ITEMS })
   @IfPresent()
   @IsArray()
   @ArrayMaxSize(MAX_CHECKLIST_ITEMS)
+  // Without it, a list inside the list would pass as a step.
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => ChecklistItemDto)
   checklist?: ChecklistItemDto[];
@@ -100,69 +98,42 @@ export class CreateTaskDto {
   projectId?: string | null;
 }
 
+export class CreateTaskDto extends TaskDetailsDto {
+  @ApiProperty({ minLength: 1, maxLength: 200 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  @Storable()
+  title!: string;
+}
+
+const IsVersion = () =>
+  applyDecorators(
+    ApiProperty({
+      type: 'integer',
+      minimum: 1,
+      description: 'The version last read; a stale one gets a 409',
+    }),
+    IsInt(),
+    Min(1),
+  );
+
 class VersionedDto {
-  @ApiProperty({
-    type: 'integer',
-    minimum: 1,
-    description: 'The version last read; a stale one gets a 409',
-  })
-  @IsInt()
-  @Min(1)
+  @IsVersion()
   version!: number;
 }
 
-export class EditTaskDto extends VersionedDto {
+export class EditTaskDto extends TaskDetailsDto {
+  @IsVersion()
+  version!: number;
+
   @ApiPropertyOptional({ minLength: 1, maxLength: 200 })
   @IfPresent()
   @IsString()
   @MinLength(1)
   @MaxLength(200)
-  @NoNul()
+  @Storable()
   title?: string;
-
-  @ApiPropertyOptional({ maxLength: 2000 })
-  @IfPresent()
-  @IsString()
-  @MaxLength(2000)
-  @NoNul()
-  description?: string;
-
-  @ApiPropertyOptional({ enum: TASK_PRIORITIES })
-  @IfPresent()
-  @IsIn(TASK_PRIORITIES)
-  priority?: TaskPriority;
-
-  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
-  @ValidateIf((_object, value) => value !== undefined && value !== null)
-  @Matches(DAY, { message: '$property must be a day like 2026-01-31' })
-  @IsISO8601({ strict: true })
-  dueDate?: string | null;
-
-  @ApiPropertyOptional({
-    type: 'array',
-    maxItems: MAX_LABELS,
-    items: { type: 'string', minLength: 1, maxLength: 30 },
-  })
-  @IfPresent()
-  @IsArray()
-  @ArrayMaxSize(MAX_LABELS)
-  @IsString({ each: true })
-  @Length(1, 30, { each: true })
-  @NoNul({ each: true })
-  labels?: string[];
-
-  @ApiPropertyOptional({ type: [ChecklistItemDto], maxItems: MAX_CHECKLIST_ITEMS })
-  @IfPresent()
-  @IsArray()
-  @ArrayMaxSize(MAX_CHECKLIST_ITEMS)
-  @ValidateNested({ each: true })
-  @Type(() => ChecklistItemDto)
-  checklist?: ChecklistItemDto[];
-
-  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
-  @ValidateIf((_object, value) => value !== undefined && value !== null)
-  @IsUUID()
-  projectId?: string | null;
 }
 
 export class ChangeStatusDto extends VersionedDto {
@@ -194,7 +165,7 @@ export class ListTasksDto {
   @IsIn(TASK_STATUSES)
   status?: TaskStatus;
 
-  @ApiPropertyOptional({ enum: TASK_PRIORITIES })
+  @ApiPropertyOptional({ enum: TASK_PRIORITIES, description: 'A new task is medium without it' })
   @IfPresent()
   @IsIn(TASK_PRIORITIES)
   priority?: TaskPriority;
@@ -206,7 +177,7 @@ export class ListTasksDto {
   @IfPresent()
   @IsString()
   @MaxLength(100)
-  @NoNul()
+  @Storable()
   search?: string;
 
   @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 100, default: 20 })

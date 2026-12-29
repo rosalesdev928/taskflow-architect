@@ -1,19 +1,39 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
-  "javascript": {
-    "formatter": { "quoteStyle": "single" },
-    "parser": { "unsafeParameterDecoratorsEnabled": true }
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
   },
-  "linter": { "enabled": true },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    },
+    "parser": {
+      "unsafeParameterDecoratorsEnabled": true
+    }
+  },
+  "linter": {
+    "enabled": true
+  },
   "overrides": [
     {
       "includes": ["apps/api/src/**/http/**"],
-      "linter": { "rules": { "style": { "useImportType": "off" } } }
+      "linter": {
+        "rules": {
+          "style": {
+            "useImportType": "off"
+          }
+        }
+      }
     },
     {
-      "includes": ["apps/api/src/**/domain/**", "apps/api/src/**/application/**"],
+      "includes": ["apps/api/src/**/application/**"],
       "linter": {
         "rules": {
           "style": {
@@ -32,7 +52,37 @@
                       "**/infrastructure/**",
                       "**/http/**"
                     ],
-                    "message": "Domain and application code must not depend on frameworks or adapters."
+                    "message": "Application code must not depend on frameworks or adapters."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/src/**/domain/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@nestjs/*",
+                      "@fastify/*",
+                      "fastify",
+                      "kysely",
+                      "pg",
+                      "redis",
+                      "**/infrastructure/**",
+                      "**/http/**",
+                      "**/application/**"
+                    ],
+                    "message": "Domain code must not depend on frameworks, adapters or use cases."
                   }
                 ]
               }

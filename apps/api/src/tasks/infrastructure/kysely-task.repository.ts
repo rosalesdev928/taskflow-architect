@@ -1,7 +1,7 @@
 import { type Selectable, sql } from 'kysely';
 import pg from 'pg';
 import { AppError } from '../../shared/domain/app-error.js';
-import type { Database, Db } from '../../shared/infrastructure/database.js';
+import { type Database, type Db, lockForUser } from '../../shared/infrastructure/database.js';
 import type {
   Idempotency,
   InsertResult,
@@ -48,13 +48,21 @@ export class KyselyTaskRepository implements TaskRepository {
   }
 
   async find(userId: string, id: string): Promise<Task | null> {
-    const row = await this.db
+    const row = await this.selectOne(userId, id).executeTakeFirst();
+    return row ? toTask(row) : null;
+  }
+
+  async findForUpdate(userId: string, id: string): Promise<Task | null> {
+    const row = await this.selectOne(userId, id).forUpdate().executeTakeFirst();
+    return row ? toTask(row) : null;
+  }
+
+  private selectOne(userId: string, id: string) {
+    return this.db
       .selectFrom('app.tasks')
       .selectAll()
       .where('id', '=', id)
-      .where('user_id', '=', userId)
-      .executeTakeFirst();
-    return row ? toTask(row) : null;
+      .where('user_id', '=', userId);
   }
 
   async list({
@@ -130,6 +138,8 @@ export class KyselyTaskRepository implements TaskRepository {
     status: TaskStatus,
     afterId: string | null,
   ): Promise<string | null> {
+    // Two moves at once would read the same neighbors and end in the same position.
+    await lockForUser(this.db, task.userId);
     const column = sql`user_id = ${task.userId} AND status = ${status} AND id <> ${task.id}`;
     const { rows } = afterId
       ? await sql<{ position: string }>`
@@ -142,7 +152,8 @@ export class KyselyTaskRepository implements TaskRepository {
           FROM app.tasks above WHERE ${column} AND id = ${afterId}
         `.execute(this.db)
       : await sql<{ position: string }>`
-          SELECT coalesce(max(position) + 1, 0) AS position FROM app.tasks WHERE ${column}
+          SELECT coalesce(max(position) + 1, ${task.position}::numeric) AS position
+          FROM app.tasks WHERE ${column}
         `.execute(this.db);
     return rows[0]?.position ?? null;
   }

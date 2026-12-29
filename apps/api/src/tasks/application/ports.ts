@@ -48,6 +48,8 @@ export interface TaskRepository {
    */
   insert(task: Task, idempotency?: Idempotency): Promise<InsertResult | 'key_reused'>;
   find(userId: string, id: string): Promise<Task | null>;
+  /** Nobody else can change the task until the unit of work ends. */
+  findForUpdate(userId: string, id: string): Promise<Task | null>;
   /** In the order chosen by the user; new tasks go first. */
   list(query: TaskQuery): Promise<Task[]>;
   summarize(query: SummaryQuery, now: Date): Promise<TaskSummary>;
