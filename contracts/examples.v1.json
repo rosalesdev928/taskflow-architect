@@ -1,0 +1,391 @@
+{
+  "valid": [
+    {
+      "name": "task.created",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "task.completed",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.completed",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 2,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": "2026-01-15T10:00:00.000Z",
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "task.reopened",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.reopened",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 3,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "task.deleted while open",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.deleted",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 4,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": "2026-01-15T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "task.deleted after completion",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.deleted",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 4,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": "2026-01-15T10:00:00.000Z",
+          "deletedAt": "2026-01-15T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "report.requested",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "report.requested",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "reportId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "an unknown type",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.archived",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "another schema version",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.created",
+        "schemaVersion": 2,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "a missing correlation id",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "a completed event without completedAt",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.completed",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "a reopened event with completedAt",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.reopened",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": "2026-01-15T10:00:00.000Z",
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "a created event with deletedAt",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": "2026-01-15T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "a deleted event without deletedAt",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.deleted",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "version zero",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 0,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "a version sent as text",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": "1",
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "a malformed date",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.completed",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": "yesterday",
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "a date without time zone",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "a malformed id",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "42",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "undeclared task fields",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null,
+          "title": "private"
+        }
+      }
+    },
+    {
+      "name": "undeclared envelope fields",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        },
+        "extra": true
+      }
+    },
+    {
+      "name": "task data in a report request",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "report.requested",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1",
+        "data": {
+          "taskId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "userId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+          "version": 1,
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "a missing data object",
+      "event": {
+        "eventId": "3f1c9a52-6c1e-4b8e-9b57-0d5f6a7c8e90",
+        "type": "task.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-01-15T10:00:00.000Z",
+        "correlationId": "req-1"
+      }
+    }
+  ]
+}

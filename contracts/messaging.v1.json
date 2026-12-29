@@ -26,6 +26,9 @@
         "x-overflow": "reject-publish"
       }
     },
-    { "name": "worker.events.dlq", "arguments": { "x-queue-type": "quorum" } }
+    {
+      "name": "worker.events.dlq",
+      "arguments": { "x-queue-type": "quorum", "x-delivery-limit": -1 }
+    }
   ]
 }

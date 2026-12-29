@@ -108,6 +108,24 @@ const migrations: Record<string, Migration> = {
       await sql`GRANT SELECT ON analytics.reports TO taskflow_api`.execute(db);
     },
   },
+  '004_task_facts': {
+    async up(db) {
+      await sql`
+        CREATE TABLE analytics.task_facts (
+          task_id uuid PRIMARY KEY,
+          user_id uuid NOT NULL,
+          version integer NOT NULL,
+          created_at timestamptz(3) NOT NULL,
+          completed_at timestamptz(3),
+          deleted_at timestamptz(3)
+        )
+      `.execute(db);
+      await sql`
+        CREATE INDEX task_facts_user_idx ON analytics.task_facts (user_id)
+          INCLUDE (created_at, completed_at) WHERE deleted_at IS NULL
+      `.execute(db);
+    },
+  },
 };
 
 /** Applies pending migrations and returns their names. */
