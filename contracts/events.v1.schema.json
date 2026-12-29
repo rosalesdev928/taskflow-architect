@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://taskflow.local/contracts/events.v1.schema.json",
+  "title": "TaskFlow events v1",
+  "description": "Every message on the taskflow.events exchange. Adding or changing a field requires a new schema version.",
+  "type": "object",
+  "required": ["eventId", "type", "schemaVersion", "occurredAt", "correlationId", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "type": {
+      "enum": [
+        "task.created",
+        "task.completed",
+        "task.reopened",
+        "task.deleted",
+        "report.requested"
+      ]
+    },
+    "schemaVersion": { "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "correlationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "data": { "type": "object" }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "type": { "enum": ["task.created", "task.reopened"] },
+        "data": {
+          "$ref": "#/$defs/taskSnapshot",
+          "properties": { "completedAt": { "type": "null" }, "deletedAt": { "type": "null" } }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "task.completed" },
+        "data": {
+          "$ref": "#/$defs/taskSnapshot",
+          "properties": { "completedAt": { "type": "string" }, "deletedAt": { "type": "null" } }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "task.deleted" },
+        "data": {
+          "$ref": "#/$defs/taskSnapshot",
+          "properties": { "deletedAt": { "type": "string" } }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "report.requested" },
+        "data": { "$ref": "#/$defs/reportRequest" }
+      }
+    }
+  ],
+  "$defs": {
+    "taskSnapshot": {
+      "description": "Full task state. Consumers keep the highest version, so duplicates and reordering are harmless.",
+      "type": "object",
+      "required": ["taskId", "userId", "version", "createdAt", "completedAt", "deletedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "taskId": { "type": "string", "format": "uuid" },
+        "userId": { "type": "string", "format": "uuid" },
+        "version": { "type": "integer", "minimum": 1 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": ["string", "null"], "format": "date-time" },
+        "deletedAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "reportRequest": {
+      "type": "object",
+      "required": ["reportId", "userId"],
+      "additionalProperties": false,
+      "properties": {
+        "reportId": { "type": "string", "format": "uuid" },
+        "userId": { "type": "string", "format": "uuid" }
+      }
+    }
+  }
+}
