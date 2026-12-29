@@ -13,8 +13,10 @@ WorkingDirectory=/opt/taskflow
 # Docker keeps its client settings here; the home directory is read-only.
 Environment=DOCKER_CONFIG=/var/cache/taskflow
 CacheDirectory=taskflow
-ExecStart=/usr/bin/docker compose up --build --detach --wait --remove-orphans
+ExecStart=/usr/bin/docker compose up --detach --wait --remove-orphans
 ExecStop=/usr/bin/docker compose stop
+Restart=on-failure
+RestartSec=30
 TimeoutStartSec=15min
 NoNewPrivileges=yes
 PrivateTmp=yes

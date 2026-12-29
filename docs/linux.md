@@ -12,12 +12,13 @@ El instalador, los permisos y las unidades se probaron en un contenedor de Ubunt
 sudo infra/linux/install.sh
 ```
 
-El [script](../infra/linux/install.sh) se puede repetir para actualizar: conserva `.env` y los datos. Con `--no-start` copia todo sin tocar systemd. Hace esto:
+El [script](../infra/linux/install.sh) se puede repetir para actualizar: conserva `.env`, `compose.override.yaml` y los datos, y borra los archivos que la versión nueva ya no tiene. Con `--no-start` copia todo sin tocar systemd. Hace esto:
 
 1. Crea el usuario de sistema `taskflow`, sin contraseña ni consola.
 2. Copia el proyecto a `/opt/taskflow`.
 3. Genera `.env` si no existe.
-4. Instala las unidades de systemd y arranca el servicio, también en cada reinicio.
+4. Construye las imágenes.
+5. Instala las unidades de systemd y arranca el servicio, también en cada reinicio. Arrancar no necesita internet.
 
 ## Usuarios y permisos
 
@@ -40,7 +41,7 @@ sudo docker compose --project-directory /opt/taskflow logs -f api
 
 ## HTTPS con Nginx
 
-La aplicación escucha solo en `127.0.0.1:8088`. Para publicarla, [`nginx-site.conf`](../infra/linux/nginx-site.conf) pone delante el Nginx del servidor, con TLS y redirección desde HTTP. Los pasos, incluido el certificado, están al inicio de ese archivo.
+La aplicación escucha solo en `127.0.0.1:8088`. Para publicarla, [`nginx-site.conf`](../infra/linux/nginx-site.conf) pone delante el Nginx del servidor, con TLS y redirección desde HTTP. Los pasos, incluido el certificado y su renovación, están al inicio de ese archivo.
 
 Después, en `/opt/taskflow/.env`:
 

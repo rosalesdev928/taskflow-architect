@@ -12,12 +12,13 @@ The installer, the permissions and the units were tested in an Ubuntu container.
 sudo infra/linux/install.sh
 ```
 
-The [script](../infra/linux/install.sh) can be repeated to update: it keeps `.env` and the data. With `--no-start` it copies everything without touching systemd. It does this:
+The [script](../infra/linux/install.sh) can be repeated to update: it keeps `.env`, `compose.override.yaml` and the data, and deletes the files that the new version no longer has. With `--no-start` it copies everything without touching systemd. It does this:
 
 1. Creates the system user `taskflow`, without a password or a shell.
 2. Copies the project to `/opt/taskflow`.
 3. Generates `.env` if it does not exist.
-4. Installs the systemd units and starts the service, also on every boot.
+4. Builds the images.
+5. Installs the systemd units and starts the service, also on every boot. Starting does not need internet.
 
 ## Users and permissions
 
@@ -40,7 +41,7 @@ sudo docker compose --project-directory /opt/taskflow logs -f api
 
 ## HTTPS with Nginx
 
-The application only listens on `127.0.0.1:8088`. To publish it, [`nginx-site.conf`](../infra/linux/nginx-site.conf) puts the server's Nginx in front, with TLS and a redirect from HTTP. The steps, including the certificate, are at the top of that file.
+The application only listens on `127.0.0.1:8088`. To publish it, [`nginx-site.conf`](../infra/linux/nginx-site.conf) puts the server's Nginx in front, with TLS and a redirect from HTTP. The steps, including the certificate and its renewal, are at the top of that file.
 
 Then, in `/opt/taskflow/.env`:
 

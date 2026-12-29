@@ -52,7 +52,7 @@ sequenceDiagram
 
 ## Editar entre dos personas
 
-Cada tarea tiene una `version` que sube con cada cambio, y quien edita envía la que leyó. Si no coincide, la API responde `409` y no guarda nada. El frontend avisa y conserva lo escrito.
+Cada tarea tiene una `version` que sube con cada cambio, y quien edita envía la que leyó. Si no coincide, la API responde `409` y no guarda nada. El frontend avisa y conserva lo escrito; al guardar de nuevo envía solo los campos que cambiaste, así no deshace lo que hizo el otro.
 
 ## Mover en el tablero
 

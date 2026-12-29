@@ -21,7 +21,7 @@
 
 ## Contraseñas del sistema
 
-- No hay credenciales en el código. [`init-env.sh`](../infra/scripts/init-env.sh) crea `.env` con valores aleatorios y permisos `600`; Git lo ignora.
+- No hay credenciales en el código. En el primer arranque, [`secrets.sh`](../infra/scripts/secrets.sh) las genera al azar y deja a cada servicio un archivo que solo él puede leer. Si se usa `.env`, Git lo ignora.
 - La API no arranca con el secreto de ejemplo, ni con una cookie insegura fuera de localhost.
 - El CI busca secretos en todo el historial con gitleaks.
 

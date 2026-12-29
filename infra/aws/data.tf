@@ -75,4 +75,8 @@ resource "aws_mq_broker" "main" {
   logs {
     general = true
   }
+  lifecycle {
+    # Changing the deployment mode replaces the broker, and its messages would be lost.
+    prevent_destroy = true
+  }
 }

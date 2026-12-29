@@ -49,14 +49,14 @@ flowchart TB
 
 ## Decisiones
 
-| Decisión                       | Motivo                                                                                                                     |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| CloudFront es la única entrada | El balanceador, los servicios y los datos no tienen dirección pública.                                                     |
-| ECS Fargate                    | Ejecuta las mismas imágenes que Docker Compose, sin servidores que mantener.                                               |
-| Un rol por servicio            | Cada uno solo lee sus propios secretos. Los contenedores no reciben ningún rol, porque el código no llama a AWS.           |
-| Amazon MQ para RabbitMQ        | Es el mismo protocolo que en local. SQS costaría menos, pero obligaría a cambiar los adaptadores del relay y del worker.   |
-| Secretos efímeros              | Terraform los crea sin guardarlos en su estado. La excepción es la contraseña de RabbitMQ, porque Amazon MQ no lo permite. |
-| `high_availability`            | Una sola variable activa las réplicas en otra zona de RDS, RabbitMQ, Valkey, NAT y servicios. Está apagada para ahorrar.   |
+| Decisión                       | Motivo                                                                                                                                                                |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CloudFront es la única entrada | El balanceador, los servicios y los datos no tienen dirección pública.                                                                                                |
+| ECS Fargate                    | Ejecuta las mismas imágenes que Docker Compose, sin servidores que mantener.                                                                                          |
+| Un rol por servicio            | Cada uno solo lee sus propios secretos. Los contenedores no reciben ningún rol, porque el código no llama a AWS.                                                      |
+| Amazon MQ para RabbitMQ        | Es el mismo protocolo que en local. SQS costaría menos, pero obligaría a cambiar los adaptadores del relay y del worker.                                              |
+| Secretos efímeros              | Terraform los crea sin guardarlos en su estado. La excepción es la contraseña de RabbitMQ, porque Amazon MQ no lo permite.                                            |
+| `high_availability`            | Una sola variable activa las réplicas en otra zona de RDS, RabbitMQ, Valkey, NAT y servicios. Está apagada para ahorrar. Conviene elegirla al crear: ver los límites. |
 
 El grupo de seguridad de cada componente solo acepta las conexiones del diagrama; están listadas en `network.tf`.
 
@@ -89,7 +89,9 @@ done
 
 # 4. Aplicación web
 (cd ../.. && npm ci && npm run build -w @taskflow/web)
-aws s3 sync ../../apps/web/dist "s3://$(terraform output -raw web_bucket)" --delete
+bucket="s3://$(terraform output -raw web_bucket)"
+aws s3 sync ../../apps/web/dist/assets "$bucket/assets" --cache-control "public,max-age=31536000,immutable"
+aws s3 sync ../../apps/web/dist "$bucket" --exclude "assets/*" --cache-control no-cache --delete
 aws cloudfront create-invalidation --distribution-id "$(terraform output -raw distribution_id)" --paths /index.html
 ```
 
@@ -101,6 +103,7 @@ Mensajes fallidos, relay sin poder publicar, errores y lentitud de la API, API c
 
 ## Límites conocidos
 
+- Activar `high_availability` en un sistema ya creado reemplaza RabbitMQ, y AWS borra los mensajes en espera. Terraform se niega a hacerlo (`prevent_destroy`): primero hay que detener el relay y dejar que el worker vacíe la cola.
 - Entre CloudFront y el balanceador el tráfico va por HTTP dentro de la red privada. Cifrarlo requiere un dominio propio.
 - No hay WAF; la API limita las solicitudes por sí misma.
 - El resto de avisos aceptados, con su motivo, está en [`.trivyignore.yaml`](../infra/aws/.trivyignore.yaml).

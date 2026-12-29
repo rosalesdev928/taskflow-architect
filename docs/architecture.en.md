@@ -33,7 +33,7 @@ flowchart LR
 - **infrastructure:** implements those interfaces with Kysely, Argon2 or RabbitMQ.
 - **http:** validates the input and shapes the response.
 
-The `*.module.ts` files are the only place where the pieces are joined. A lint rule forbids importing the framework from the domain and the use cases, so CI guards the separation.
+The `*.module.ts` files are the only place where the pieces are joined. A lint rule forbids importing the framework from the domain and the use cases, and the use cases from the domain, so CI guards the separation.
 
 ## Patterns
 

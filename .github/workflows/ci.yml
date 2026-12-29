@@ -81,8 +81,7 @@ jobs:
           node-version-file: .nvmrc
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: shellcheck infra/*/*.sh
-      - run: infra/scripts/init-env.sh
-      # The tests create many accounts from one address.
+      # Without .env, as in a clean copy. The tests create many accounts from one address.
       - run: docker compose up --build --wait --wait-timeout 180
         env:
           RATE_LIMIT_AUTH: 5000

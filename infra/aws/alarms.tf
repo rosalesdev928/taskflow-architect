@@ -46,9 +46,9 @@ locals {
     }
     api-down = {
       description = "The balancer has no API to send requests to."
-      namespace   = "AWS/ApplicationELB", metric = "HTTPCode_ELB_5XX_Count", statistic = "Sum"
-      dimensions  = local.balancer
-      above       = 0, minutes = 3
+      namespace   = "AWS/ApplicationELB", metric = "HealthyHostCount", statistic = "Maximum"
+      dimensions  = merge(local.balancer, { TargetGroup = aws_lb_target_group.api.arn_suffix })
+      below       = 1, minutes = 3
     }
     api-slow = {
       description = "The slowest 5% of the requests take over half a second."
@@ -74,11 +74,12 @@ resource "aws_cloudwatch_metric_alarm" "main" {
   dimensions          = each.value.dimensions
   statistic           = startswith(each.value.statistic, "p") ? null : each.value.statistic
   extended_statistic  = startswith(each.value.statistic, "p") ? each.value.statistic : null
-  comparison_operator = "GreaterThanThreshold"
-  threshold           = each.value.above
+  comparison_operator = can(each.value.below) ? "LessThanThreshold" : "GreaterThanThreshold"
+  threshold           = try(each.value.below, each.value.above)
   period              = 60
   evaluation_periods  = each.value.minutes
-  treat_missing_data  = "notBreaching"
-  alarm_actions       = [aws_sns_topic.alarms.arn]
-  ok_actions          = [aws_sns_topic.alarms.arn]
+  # No measure of healthy instances means that there is none.
+  treat_missing_data = can(each.value.below) ? "breaching" : "notBreaching"
+  alarm_actions      = [aws_sns_topic.alarms.arn]
+  ok_actions         = [aws_sns_topic.alarms.arn]
 }

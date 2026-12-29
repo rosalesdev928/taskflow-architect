@@ -9,10 +9,10 @@ Last full run: December 29, 2026.
 | Suite            | Tests        | Tool                       | Needs                       |
 | ---------------- | ------------ | -------------------------- | --------------------------- |
 | Contracts        | 22           | Vitest                     | Nothing                     |
-| API, unit        | 38           | Vitest                     | Nothing                     |
-| API, integration | 120          | Vitest and Testcontainers  | Docker                      |
-| Worker           | 47           | pytest and Testcontainers  | Docker and the compiled API |
-| Frontend         | 66           | Vitest and Testing Library | Nothing                     |
+| API, unit        | 48           | Vitest                     | Nothing                     |
+| API, integration | 127          | Vitest and Testcontainers  | Docker                      |
+| Worker           | 48           | pytest and Testcontainers  | Docker and the compiled API |
+| Frontend         | 77           | Vitest and Testing Library | Nothing                     |
 | Black box        | 85           | pytest                     | The running system          |
 | Browser          | 21           | Playwright and axe         | The running system          |
 | Infrastructure   | 9            | Bash script                | The running system          |
@@ -55,7 +55,7 @@ Afterwards, `docker compose up --wait -d` brings the normal limits back. These t
 
 **Contracts.** The valid and invalid examples of events. The worker uses the same ones.
 
-**API, unit.** The rules of the tasks, the settings, the tokens and the limits, without a database.
+**API, unit.** The rules and the use cases of the tasks with their events, the settings, the tokens and the limits, without a database.
 
 **API, integration.** The hard cases:
 

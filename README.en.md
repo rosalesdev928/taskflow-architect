@@ -10,14 +10,13 @@ _The interface is available in Spanish and English._
 
 ## Run it
 
-You need Docker with Compose, and `bash` and `openssl` to create the passwords.
+You only need Docker with Compose.
 
 ```bash
-infra/scripts/init-env.sh             # creates .env with random passwords
-docker compose up --build --wait -d   # builds and starts everything
+docker compose up --build
 ```
 
-Open <http://localhost:8088> and create an account. You can try the API at <http://localhost:8088/api/docs>.
+The passwords are generated on the first start; there are none in the code. Open <http://localhost:8088> and create an account. You can try the API at <http://localhost:8088/api/docs>.
 
 To add metrics, traces and dashboards, or if something does not start, see [Running the project](docs/running.en.md).
 

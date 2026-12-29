@@ -1,6 +1,6 @@
 # Metrics, traces and dashboards. Optional, on top of the base file:
 #   docker compose -f compose.yaml -f compose.observability.yaml up --build
-# Grafana: http://localhost:3030, user admin, password in .env
+# Grafana: http://localhost:3030, user admin, password in .env or generated (docs/running.md)
 
 x-telemetry: &telemetry
   OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
@@ -60,14 +60,22 @@ services:
   grafana:
     <<: *hardened
     image: grafana/grafana:13.4.1
+    entrypoint:
+      [
+        "sh",
+        "-c",
+        '. /secrets/grafana.env; GF_SECURITY_ADMIN_PASSWORD="$$GRAFANA_PASSWORD" exec /run.sh',
+      ]
+    depends_on:
+      secrets: { condition: service_completed_successfully }
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?add it to .env, see .env.example}
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3030}:3000"
     volumes:
+      - secrets:/secrets:ro
       - ./infra/observability/provisioning:/etc/grafana/provisioning:ro
       - ./infra/observability/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana

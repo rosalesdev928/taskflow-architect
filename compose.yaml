@@ -14,13 +14,17 @@ x-hardened: &hardened
 x-database: &database
   POSTGRES_HOST: postgres
   POSTGRES_PORT: 5432
-  POSTGRES_DB: ${POSTGRES_DB:?run infra/scripts/init-env.sh first}
+  POSTGRES_DB: ${POSTGRES_DB:-taskflow}
 
 x-broker: &broker
   RABBITMQ_HOST: rabbitmq
   RABBITMQ_PORT: 5672
-  RABBITMQ_USER: ${RABBITMQ_USER:?}
-  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+  RABBITMQ_USER: ${RABBITMQ_USER:-taskflow}
+
+# Loads the passwords of the service from its file, then runs its command.
+x-secrets: &secrets
+  volumes: ["secrets:/secrets:ro"]
+  entrypoint: ["sh", "-c", 'set -a; . "/secrets/$$SECRETS.env"; set +a; exec "$$0" "$$@"']
 
 # Unhealthy when the main loop has not turned for a minute.
 x-heartbeat: &heartbeat
@@ -31,20 +35,43 @@ x-heartbeat: &heartbeat
   start_period: 20s
 
 services:
-  postgres:
+  # Creates the passwords that .env does not define, so a clean copy starts with one command.
+  secrets:
+    <<: *hardened
     image: postgres:18.7-alpine
+    restart: "no"
+    network_mode: none
+    cap_add: [CHOWN]
+    entrypoint: ["/secrets.sh"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:-}
+      DB_API_PASSWORD: ${DB_API_PASSWORD:-}
+      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD:-}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      GRAFANA_PASSWORD: ${GRAFANA_PASSWORD:-}
+    volumes:
+      - secrets:/secrets
+      - ./infra/scripts/secrets.sh:/secrets.sh:ro
+
+  postgres:
+    <<: *secrets
+    image: postgres:18.7-alpine
+    command: ["docker-entrypoint.sh", "postgres"]
     logging: *logging
     restart: unless-stopped
+    depends_on: &after-secrets
+      secrets: { condition: service_completed_successfully }
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?run infra/scripts/init-env.sh first}
-      POSTGRES_USER: ${POSTGRES_USER:?}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
-      DB_API_PASSWORD: ${DB_API_PASSWORD:?}
-      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:-taskflow}
+      SECRETS: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
     volumes:
+      - secrets:/secrets:ro
       - postgres-data:/var/lib/postgresql
       - ./infra/postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
     healthcheck:
@@ -55,17 +82,27 @@ services:
       retries: 20
 
   rabbitmq:
+    <<: *secrets
     image: rabbitmq:4.4.2-management-alpine
+    # The image expects its own name for the password.
+    command:
+      [
+        "sh",
+        "-c",
+        'RABBITMQ_DEFAULT_PASS="$$RABBITMQ_PASSWORD" exec docker-entrypoint.sh rabbitmq-server',
+      ]
+    depends_on: *after-secrets
     logging: *logging
     hostname: rabbitmq
     restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+      SECRETS: rabbitmq
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-taskflow}
     ports:
-      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_PORT:-55672}:5672"
       - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"
     volumes:
+      - secrets:/secrets:ro
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
@@ -74,25 +111,32 @@ services:
       retries: 20
 
   redis:
+    <<: *secrets
     image: redis:8.12.2-alpine
+    depends_on: *after-secrets
     logging: *logging
     restart: unless-stopped
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
-      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+      SECRETS: redis
     # Only short-lived rate limit counters live here, so nothing is persisted.
     command:
       ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save '''' --appendonly no']
     ports:
-      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-56379}:6379"
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      test:
+        [
+          "CMD-SHELL",
+          ". /secrets/redis.env; REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG",
+        ]
       interval: 3s
       timeout: 3s
       retries: 20
 
   migrate:
-    <<: *hardened
+    <<: [*hardened, *secrets]
+    # Its own user, because the image is shared: it cannot read the secrets of the API.
+    user: "1002"
     build: &api-build
       context: .
       dockerfile: apps/api/Dockerfile
@@ -101,24 +145,23 @@ services:
     command: ["node", "dist/migrate.js"]
     environment:
       <<: *database
-      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
+      SECRETS: migrate
     depends_on:
       postgres: { condition: service_healthy }
 
   api:
-    <<: *hardened
+    <<: [*hardened, *secrets]
     build: *api-build
     image: taskflow-api
+    command: ["node", "--enable-source-maps", "--import", "./dist/telemetry.js", "dist/main.js"]
     environment:
       <<: *database
       API_PORT: 3001
-      DB_API_PASSWORD: ${DB_API_PASSWORD:?}
+      SECRETS: api
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
-      JWT_SECRET: ${JWT_SECRET:?}
       WEB_ORIGINS: ${PUBLIC_ORIGIN:-http://localhost:${WEB_PORT:-8088}}
-      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       # Only Nginx can reach this container; it runs in a private network.
       TRUSTED_PROXIES: uniquelocal
       RATE_LIMIT_AUTH: ${RATE_LIMIT_AUTH:-10}
@@ -137,13 +180,14 @@ services:
       start_period: 20s
 
   relay:
-    <<: *hardened
+    <<: [*hardened, *secrets]
+    user: "1001"
     build: *api-build
     image: taskflow-api
     command: ["node", "--enable-source-maps", "--import", "./dist/telemetry.js", "dist/relay.js"]
     environment:
       <<: [*database, *broker]
-      DB_API_PASSWORD: ${DB_API_PASSWORD:?}
+      SECRETS: relay
       HEARTBEAT_FILE: /tmp/alive
       LOG_LEVEL: ${LOG_LEVEL:-info}
     depends_on:
@@ -152,14 +196,15 @@ services:
     healthcheck: *heartbeat
 
   worker:
-    <<: *hardened
+    <<: [*hardened, *secrets]
     build:
       context: .
       dockerfile: apps/worker/Dockerfile
     image: taskflow-worker
+    command: ["python", "-m", "taskflow_worker"]
     environment:
       <<: [*database, *broker]
-      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD:?}
+      SECRETS: worker
       HEARTBEAT_FILE: /tmp/alive
       LOG_LEVEL: ${LOG_LEVEL:-info}
     depends_on:
@@ -189,5 +234,6 @@ networks:
   edge:
 
 volumes:
+  secrets:
   postgres-data:
   rabbitmq-data:

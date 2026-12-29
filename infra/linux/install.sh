@@ -36,6 +36,8 @@ echo "== Files"
 install -d -o root -g "$APP_USER" -m 0750 "$APP_DIR"
 install -d -o "$APP_USER" -g "$APP_USER" -m 0700 "$BACKUP_DIR"
 if [ "$source_dir" != "$APP_DIR" ]; then
+  # Files that a newer version no longer has must go. The settings of this server stay.
+  find "$APP_DIR" -mindepth 1 -maxdepth 1 ! -name .env ! -name compose.override.yaml -exec rm -rf {} +
   tar -C "$source_dir" --exclude=.git --exclude=node_modules --exclude=dist --exclude=.venv \
     --exclude='.env' -cf - . | tar -C "$APP_DIR" --no-same-owner -xf -
 fi
@@ -55,6 +57,8 @@ for unit in "${UNITS[@]}"; do
   install -o root -g root -m 0644 "$APP_DIR/infra/linux/$unit" "/etc/systemd/system/$unit"
 done
 if $start; then
+  # Here and not at every boot, which must work without internet.
+  docker compose --project-directory "$APP_DIR" build
   systemctl daemon-reload
   systemctl enable --now taskflow-backup.timer
   systemctl enable taskflow.service

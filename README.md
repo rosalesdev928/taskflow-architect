@@ -8,14 +8,13 @@ Gestor de tareas hecho con tres servicios: una **API en TypeScript** (NestJS), u
 
 ## Ejecutar
 
-Hace falta Docker con Compose, y `bash` y `openssl` para crear las contraseñas.
+Solo hace falta Docker con Compose.
 
 ```bash
-infra/scripts/init-env.sh             # crea .env con contraseñas aleatorias
-docker compose up --build --wait -d   # construye y levanta todo
+docker compose up --build
 ```
 
-Abre <http://localhost:8088> y crea una cuenta. La API se puede probar en <http://localhost:8088/api/docs>.
+Las contraseñas se generan solas en el primer arranque; no hay ninguna en el código. Abre <http://localhost:8088> y crea una cuenta. La API se puede probar en <http://localhost:8088/api/docs>.
 
 Para sumar métricas, trazas y paneles, o si algo no arranca, mira [Ejecutar el proyecto](docs/running.md).
 

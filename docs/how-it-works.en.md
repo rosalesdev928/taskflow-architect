@@ -52,7 +52,7 @@ sequenceDiagram
 
 ## Two people editing
 
-Each task has a `version` that goes up with every change, and whoever edits sends the one they read. If it does not match, the API answers `409` and saves nothing. The frontend says so and keeps what was typed.
+Each task has a `version` that goes up with every change, and whoever edits sends the one they read. If it does not match, the API answers `409` and saves nothing. The frontend says so and keeps what was typed; saving again sends only the fields you changed, so it does not undo what the other one did.
 
 ## Moving on the board
 

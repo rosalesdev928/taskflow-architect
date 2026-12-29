@@ -33,7 +33,7 @@ flowchart LR
 - **infrastructure:** implementa esas interfaces con Kysely, Argon2 o RabbitMQ.
 - **http:** valida la entrada y traduce la respuesta.
 
-Los archivos `*.module.ts` son el único lugar donde se unen las piezas. Una regla de lint impide importar el framework desde el dominio y los casos de uso, así que el CI cuida la separación.
+Los archivos `*.module.ts` son el único lugar donde se unen las piezas. Una regla de lint impide importar el framework desde el dominio y los casos de uso, y los casos de uso desde el dominio, así que el CI cuida la separación.
 
 ## Patrones
 

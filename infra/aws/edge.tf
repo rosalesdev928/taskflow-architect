@@ -97,7 +97,7 @@ data "aws_cloudfront_origin_request_policy" "api" {
   name = "Managed-AllViewerExceptHostHeader"
 }
 
-# The same headers as infra/nginx/security-headers.inc.
+# The same headers as infra/nginx/security-headers.inc, plus HSTS.
 resource "aws_cloudfront_response_headers_policy" "web" {
   name = local.name
   security_headers_config {
@@ -115,6 +115,13 @@ resource "aws_cloudfront_response_headers_policy" "web" {
     strict_transport_security {
       access_control_max_age_sec = 31536000
       override                   = true
+    }
+  }
+  custom_headers_config {
+    items {
+      header   = "Permissions-Policy"
+      value    = "camera=(), geolocation=(), microphone=()"
+      override = true
     }
   }
 }

@@ -5,24 +5,30 @@
 ## Requisitos
 
 - Docker con Compose. Es lo único necesario para usar la aplicación.
-- `bash` y `openssl` para crear las contraseñas. En Windows, usa WSL.
-- Para desarrollar: Node.js 22 o superior y [uv](https://docs.astral.sh/uv/).
+- Para desarrollar: Node.js 22 o superior, [uv](https://docs.astral.sh/uv/), `bash` y `openssl`. En Windows, usa WSL.
 
 ## Levantar todo
 
 ```bash
-infra/scripts/init-env.sh
-docker compose up --build --wait -d
+docker compose up --build
 ```
 
-El primer comando crea `.env` a partir de `.env.example`, con un valor aleatorio para cada contraseña. Si `.env` ya existe, no lo toca. El segundo termina cuando todos los servicios están sanos; la primera vez tarda más, porque construye las imágenes.
+La primera vez tarda más, porque construye las imágenes. Con `--wait -d` al final, el comando termina cuando todos los servicios están sanos y los deja en segundo plano.
 
-| Dirección                        | Qué es                                | Acceso                                          |
-| -------------------------------- | ------------------------------------- | ----------------------------------------------- |
-| <http://localhost:8088>          | Aplicación                            | Crea una cuenta desde la pantalla de inicio     |
-| <http://localhost:8088/api/docs> | Documentación interactiva de la API   | Público                                         |
-| <http://localhost:15672>         | Panel de RabbitMQ                     | `RABBITMQ_USER` y `RABBITMQ_PASSWORD` de `.env` |
-| <http://localhost:3030>          | Grafana, si activas la observabilidad | `admin` y `GRAFANA_PASSWORD` de `.env`          |
+Antes que los demás arranca `secrets`, que genera las contraseñas y las guarda en un volumen. Cada servicio solo puede leer las suyas. Para ver una:
+
+```bash
+docker compose run --rm --entrypoint cat secrets /secrets/values/RABBITMQ_PASSWORD
+```
+
+Para elegirlas tú, crea `.env` antes del primer arranque: `infra/scripts/init-env.sh` lo genera a partir de `.env.example`. Lo que diga `.env` tiene prioridad.
+
+| Dirección                        | Qué es                                | Acceso                                      |
+| -------------------------------- | ------------------------------------- | ------------------------------------------- |
+| <http://localhost:8088>          | Aplicación                            | Crea una cuenta desde la pantalla de inicio |
+| <http://localhost:8088/api/docs> | Documentación interactiva de la API   | Público                                     |
+| <http://localhost:15672>         | Panel de RabbitMQ                     | `taskflow` y `RABBITMQ_PASSWORD`            |
+| <http://localhost:3030>          | Grafana, si activas la observabilidad | `admin` y `GRAFANA_PASSWORD`                |
 
 Con Compose, todos los puertos se publican solo en `127.0.0.1`: nadie más en la red puede entrar.
 
@@ -34,7 +40,7 @@ docker compose -f compose.yaml -f compose.observability.yaml up --build --wait -
 
 Agrega Prometheus, Tempo y Grafana. Detalles en [Observabilidad](observability.md).
 
-Los demás comandos también deben incluir los dos archivos; si no, apagan la telemetría o dejan Grafana encendido. Para no repetirlos, agrega esta línea a `.env`:
+Los demás comandos también deben incluir los dos archivos; si no, apagan la telemetría o dejan Grafana encendido. Para no repetirlos, agrega esta línea a `.env` (puede ser la única):
 
 ```ini
 COMPOSE_FILE=compose.yaml:compose.observability.yaml
@@ -52,10 +58,11 @@ docker compose down -v               # detener y BORRAR los datos
 
 ## Desarrollo sin contenedores
 
-Las bases de datos y la cola siguen en Docker; la API, el relay, el worker y el frontend corren en tu máquina.
+Las bases de datos y la cola siguen en Docker; la API, el relay, el worker y el frontend corren en tu máquina y leen las contraseñas de `.env`. Créalo antes del primer arranque; si ya hay una base con contraseñas generadas, bórrala con `docker compose down -v`.
 
 ```bash
 npm ci
+infra/scripts/init-env.sh
 docker compose up --wait -d postgres rabbitmq redis
 npm run migrate -w @taskflow/api
 
@@ -72,28 +79,27 @@ La aplicación queda en <http://localhost:5173> y se actualiza al guardar. La AP
 
 Todo se configura con variables de entorno. No hay contraseñas en el código, y la API no arranca si `JWT_SECRET` tiene menos de 32 caracteres o el valor de ejemplo.
 
-| Variable                                                           | Valor inicial                   | Uso                                                            |
-| ------------------------------------------------------------------ | ------------------------------- | -------------------------------------------------------------- |
-| `WEB_PORT`                                                         | `8088`                          | Puerto de la aplicación                                        |
-| `POSTGRES_PORT`, `REDIS_PORT`, `RABBITMQ_PORT`, `RABBITMQ_UI_PORT` | `5432`, `6379`, `5672`, `15672` | Puertos locales de los servicios de datos                      |
-| `GRAFANA_PORT`                                                     | `3030`                          | Puerto de Grafana                                              |
-| `JWT_SECRET`                                                       | aleatorio                       | Firma de los tokens de acceso                                  |
-| `COOKIE_SECURE`                                                    | `false` en `.env.example`       | Debe ser `true` con HTTPS. `false` solo se acepta en localhost |
-| `PUBLIC_ORIGIN`                                                    | `http://localhost:8088`         | Dirección pública, detrás de un proxy con TLS                  |
-| `WEB_LISTENER`                                                     | `8080`                          | `8081` si hay un proxy con TLS delante                         |
-| `RATE_LIMIT_AUTH`, `RATE_LIMIT_DEFAULT`, `RATE_LIMIT_REPORT`       | `10`, `300`, `10`               | Solicitudes por minuto                                         |
-| `LOG_LEVEL`                                                        | `info`                          | Detalle de los logs                                            |
+| Variable                                                           | Valor inicial                      | Uso                                                            |
+| ------------------------------------------------------------------ | ---------------------------------- | -------------------------------------------------------------- |
+| `WEB_PORT`                                                         | `8088`                             | Puerto de la aplicación                                        |
+| `POSTGRES_PORT`, `REDIS_PORT`, `RABBITMQ_PORT`, `RABBITMQ_UI_PORT` | `55432`, `56379`, `55672`, `15672` | Puertos locales de los servicios de datos                      |
+| `GRAFANA_PORT`                                                     | `3030`                             | Puerto de Grafana                                              |
+| `JWT_SECRET`                                                       | aleatorio                          | Firma de los tokens de acceso                                  |
+| `COOKIE_SECURE`                                                    | `false`                            | Debe ser `true` con HTTPS. `false` solo se acepta en localhost |
+| `PUBLIC_ORIGIN`                                                    | `http://localhost:8088`            | Dirección pública, detrás de un proxy con TLS                  |
+| `WEB_LISTENER`                                                     | `8080`                             | `8081` si hay un proxy con TLS delante                         |
+| `RATE_LIMIT_AUTH`, `RATE_LIMIT_DEFAULT`, `RATE_LIMIT_REPORT`       | `10`, `300`, `10`                  | Solicitudes por minuto                                         |
+| `LOG_LEVEL`                                                        | `info`                             | Detalle de los logs                                            |
 
 Las demás variables están en [`.env.example`](../.env.example).
 
 ## Problemas comunes
 
-| Síntoma                                       | Solución                                                                                                                                                          |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run infra/scripts/init-env.sh first`         | Falta `.env`. Ejecuta ese script.                                                                                                                                 |
-| `port is already allocated`                   | Otro programa usa el puerto. Cambia el valor en `.env` y vuelve a levantar.                                                                                       |
-| Quieres una segunda copia en la misma máquina | En su `.env`, define `COMPOSE_PROJECT_NAME` y otros puertos. Las dos copias comparten el nombre de las imágenes: usa `--build` al volver a la otra.               |
-| `password authentication failed`              | `.env` se creó de nuevo, pero la base conserva las contraseñas anteriores. Recupera el `.env` original o, si los datos no importan, usa `docker compose down -v`. |
-| La sesión no se conserva al recargar          | `COOKIE_SECURE=true` necesita HTTPS. En local usa `false`.                                                                                                        |
-| «Demasiados intentos» al entrar               | Es el límite de 10 por minuto. Espera un minuto.                                                                                                                  |
-| El reporte no termina                         | Mira `docker compose logs relay worker`.                                                                                                                          |
+| Síntoma                                       | Solución                                                                                                                                                                                                               |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `port is already allocated`                   | Otro programa usa el puerto. Cambia el valor en `.env` y vuelve a levantar.                                                                                                                                            |
+| Quieres una segunda copia en la misma máquina | En su `.env`, define `COMPOSE_PROJECT_NAME` y otros puertos. Las dos copias comparten el nombre de las imágenes: usa `--build` al volver a la otra.                                                                    |
+| `password authentication failed`              | `.env` se creó o cambió después del primer arranque, pero la base conserva las contraseñas anteriores. Recupera el `.env` original (o quítalo, si no había) o, si los datos no importan, usa `docker compose down -v`. |
+| La sesión no se conserva al recargar          | `COOKIE_SECURE=true` necesita HTTPS. En local usa `false`.                                                                                                                                                             |
+| «Demasiados intentos» al entrar               | Es el límite de 10 por minuto. Espera un minuto.                                                                                                                                                                       |
+| El reporte no termina                         | Mira `docker compose logs relay worker`.                                                                                                                                                                               |

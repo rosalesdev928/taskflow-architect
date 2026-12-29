@@ -9,10 +9,10 @@
 | Suite            | Pruebas    | Herramienta              | Necesita                  |
 | ---------------- | ---------- | ------------------------ | ------------------------- |
 | Contratos        | 22         | Vitest                   | Nada                      |
-| API, unitarias   | 38         | Vitest                   | Nada                      |
-| API, integración | 120        | Vitest y Testcontainers  | Docker                    |
-| Worker           | 47         | pytest y Testcontainers  | Docker y la API compilada |
-| Frontend         | 66         | Vitest y Testing Library | Nada                      |
+| API, unitarias   | 48         | Vitest                   | Nada                      |
+| API, integración | 127        | Vitest y Testcontainers  | Docker                    |
+| Worker           | 48         | pytest y Testcontainers  | Docker y la API compilada |
+| Frontend         | 77         | Vitest y Testing Library | Nada                      |
 | Caja negra       | 85         | pytest                   | El sistema en marcha      |
 | Navegador        | 21         | Playwright y axe         | El sistema en marcha      |
 | Infraestructura  | 9          | Script de Bash           | El sistema en marcha      |
@@ -55,7 +55,7 @@ Después, `docker compose up --wait -d` devuelve los límites normales. Estas pr
 
 **Contratos.** Los ejemplos válidos e inválidos de eventos. El worker usa los mismos.
 
-**API, unitarias.** Las reglas de las tareas, la configuración, los tokens y los límites, sin base de datos.
+**API, unitarias.** Las reglas y los casos de uso de las tareas con sus eventos, la configuración, los tokens y los límites, sin base de datos.
 
 **API, integración.** Los casos difíciles:
 

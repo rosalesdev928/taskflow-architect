@@ -256,7 +256,7 @@ resource "aws_ecs_service" "main" {
   depends_on = [aws_lb_listener.http, aws_iam_role_policy.execution]
 }
 
-# Also sets the minimum, so turning on high availability reaches services that already exist.
+# Also sets the minimum, so turning on high availability reaches the services that already exist.
 resource "aws_appautoscaling_target" "main" {
   for_each           = { api = 6, relay = local.replicas, worker = 4 }
   service_namespace  = "ecs"

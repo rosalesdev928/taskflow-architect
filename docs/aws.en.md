@@ -89,7 +89,9 @@ done
 
 # 4. Web app
 (cd ../.. && npm ci && npm run build -w @taskflow/web)
-aws s3 sync ../../apps/web/dist "s3://$(terraform output -raw web_bucket)" --delete
+bucket="s3://$(terraform output -raw web_bucket)"
+aws s3 sync ../../apps/web/dist/assets "$bucket/assets" --cache-control "public,max-age=31536000,immutable"
+aws s3 sync ../../apps/web/dist "$bucket" --exclude "assets/*" --cache-control no-cache --delete
 aws cloudfront create-invalidation --distribution-id "$(terraform output -raw distribution_id)" --paths /index.html
 ```
 
@@ -101,6 +103,7 @@ Failed messages, a relay that cannot publish, API errors and slowness, API down,
 
 ## Known limits
 
+- Turning on `high_availability` in a system that already exists replaces RabbitMQ, and AWS deletes the messages that are waiting. Terraform refuses to do it (`prevent_destroy`): first stop the relay and let the worker empty the queue.
 - Between CloudFront and the balancer, traffic uses HTTP inside the private network. Encrypting it needs an own domain.
 - There is no WAF; the API limits requests by itself.
 - The other accepted findings, with their reasons, are in [`.trivyignore.yaml`](../infra/aws/.trivyignore.yaml).
