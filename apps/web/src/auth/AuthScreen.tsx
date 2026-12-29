@@ -159,7 +159,7 @@ function Preview() {
       </div>
       <p className="preview-traveler">
         <CircleCheck />
-        Enviar la propuesta
+        Enviar propuesta
       </p>
     </div>
   );
