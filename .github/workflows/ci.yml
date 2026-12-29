@@ -94,7 +94,11 @@ jobs:
               --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
           done
       - name: Black-box tests
-        run: uv run --locked pytest
+        run: |
+          uv run --locked ruff format --check .
+          uv run --locked ruff check .
+          uv run --locked mypy .
+          uv run --locked pytest
         working-directory: tests/blackbox
       - name: Browser tests
         run: npm ci && npx playwright install --with-deps chromium && npm test

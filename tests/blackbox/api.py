@@ -96,9 +96,10 @@ def check_response(response: httpx.Response) -> None:
         assert problem["requestId"] == response.headers["x-request-id"]
 
     documented = documented_responses(request.method, request.url.path)
-    content = documented.get(str(response.status_code), documented.get("default", {})).get(
-        "content"
+    documented_response: Json = documented.get(
+        str(response.status_code), documented.get("default", {})
     )
+    content: Json = documented_response.get("content", {})
     if content:
         media_type = response.headers["content-type"].partition(";")[0]
         assert media_type in content, f"{media_type} is not documented"
