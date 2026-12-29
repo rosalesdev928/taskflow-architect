@@ -65,6 +65,9 @@ export class RefreshAccess {
       hashRefreshToken(refreshToken),
       this.now(),
     );
+    if (session === 'superseded') {
+      throw new AppError('conflict', 'The session was just refreshed; retry with the new cookie');
+    }
     if (!session) throw new AppError('unauthorized', 'The session is no longer valid');
     const access = await this.accessTokens.issue(session.userId);
     return {

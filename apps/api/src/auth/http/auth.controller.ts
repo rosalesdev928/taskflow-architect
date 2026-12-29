@@ -64,6 +64,7 @@ export class AuthController {
   @RateLimit('default')
   @ApiCookieAuth()
   @ApiOkResponse({ type: SessionResponse, description: 'Also rotates the refresh cookie' })
+  @ApiConflictResponse({ description: 'Just refreshed by another request; retry' })
   @ApiUnauthorizedResponse()
   async refresh(
     @Req() request: FastifyRequest,

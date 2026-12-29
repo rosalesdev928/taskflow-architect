@@ -3,6 +3,8 @@ import { sql } from 'kysely';
 import type { Db } from '../../shared/infrastructure/database.js';
 import type { RefreshSession, RefreshSessionRepository } from '../application/ports.js';
 
+const REUSE_GRACE_MS = 10_000;
+
 export class KyselyRefreshSessionRepository implements RefreshSessionRepository {
   constructor(private readonly db: Db) {}
 
@@ -26,12 +28,17 @@ export class KyselyRefreshSessionRepository implements RefreshSessionRepository 
       .execute();
   }
 
-  rotate(tokenHash: string, nextTokenHash: string, now: Date): Promise<RefreshSession | null> {
+  rotate(
+    tokenHash: string,
+    nextTokenHash: string,
+    now: Date,
+  ): Promise<RefreshSession | 'superseded' | null> {
     return this.db.transaction().execute(async (tx) => {
       const session = await lockFamily(tx, tokenHash);
       if (!session || session.revoked_at || session.expires_at <= now) return null;
 
       if (session.used_at) {
+        if (now.getTime() - session.used_at.getTime() < REUSE_GRACE_MS) return 'superseded';
         await revoke(tx, session.family_id, now);
         return null;
       }

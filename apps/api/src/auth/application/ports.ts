@@ -32,10 +32,15 @@ export interface RefreshSessionRepository {
   start(session: RefreshSession, tokenHash: string, now: Date): Promise<void>;
   /**
    * Swaps a token for the next one of the same family, keeping its expiry.
-   * Returns null when it is unknown, expired or revoked. A token that was
-   * already used means it leaked, so the whole family is revoked.
+   * Returns null when it is unknown, expired or revoked, and 'superseded' when it
+   * was rotated moments ago: another tab, or a retry after a lost response. Any
+   * later reuse means the token leaked, so the whole family is revoked.
    */
-  rotate(tokenHash: string, nextTokenHash: string, now: Date): Promise<RefreshSession | null>;
+  rotate(
+    tokenHash: string,
+    nextTokenHash: string,
+    now: Date,
+  ): Promise<RefreshSession | 'superseded' | null>;
   revokeFamily(tokenHash: string, now: Date): Promise<void>;
 }
 
