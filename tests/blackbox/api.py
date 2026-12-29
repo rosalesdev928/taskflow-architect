@@ -96,9 +96,13 @@ def check_response(response: httpx.Response) -> None:
         assert problem["requestId"] == response.headers["x-request-id"]
 
     documented = documented_responses(request.method, request.url.path)
-    content = documented.get(str(response.status_code), {}).get("content")
+    content = documented.get(str(response.status_code), documented.get("default", {})).get(
+        "content"
+    )
     if content:
-        schema = to_json_schema(content["application/json"]["schema"])
+        media_type = response.headers["content-type"].partition(";")[0]
+        assert media_type in content, f"{media_type} is not documented"
+        schema = to_json_schema(content[media_type]["schema"])
         Draft202012Validator(
             {**schema, "components": {"schemas": component_schemas()}},
             format_checker=FormatChecker(),

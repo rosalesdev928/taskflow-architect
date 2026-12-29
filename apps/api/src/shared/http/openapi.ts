@@ -11,8 +11,8 @@ class ProblemResponse {
   @ApiProperty({ type: 'integer' })
   status!: number;
 
-  @ApiProperty({ required: false })
-  detail?: string;
+  @ApiProperty()
+  detail!: string;
 
   @ApiProperty({ type: [String], required: false, description: 'One message per invalid field' })
   errors?: string[];
