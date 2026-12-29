@@ -1,0 +1,26 @@
+{
+  "name": "taskflow-architect",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "contracts"
+  ],
+  "scripts": {
+    "lint": "biome ci .",
+    "format": "biome check --write .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "infra:check": "bash infra/scripts/check-infra.sh"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "26.6.12",
+    "ajv": "8.21.0",
+    "ajv-formats": "3.0.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
