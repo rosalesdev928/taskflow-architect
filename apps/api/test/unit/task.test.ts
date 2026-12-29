@@ -46,12 +46,28 @@ describe('task', () => {
     });
   });
 
+  it('cleans the labels and limits them', () => {
+    const labels = (values: string[]) => editTask(newTask(), { labels: values }, t1).labels;
+    expect(labels([' Web ', 'web', '  ', 'API'])).toEqual(['Web', 'API']);
+    expect(() => labels(['a', 'b', 'c', 'd', 'e', 'f'])).toThrow('up to 5');
+  });
+
+  it('clears the due date only when asked to', () => {
+    const planned = editTask(newTask(), { dueDate: '2026-02-01', priority: 'high' }, t1);
+    expect(editTask(planned, { title: 'x' }, t1)).toMatchObject({
+      dueDate: '2026-02-01',
+      priority: 'high',
+    });
+    expect(editTask(planned, { dueDate: null }, t1).dueDate).toBeNull();
+  });
+
   it.each<[TaskStatus, TaskStatus]>([
     ['pending', 'in_progress'],
     ['pending', 'completed'],
     ['in_progress', 'pending'],
     ['in_progress', 'completed'],
     ['completed', 'pending'],
+    ['completed', 'in_progress'],
   ])('allows %s -> %s', (from, to) => {
     expect(changeTaskStatus(inStatus(from), to, t1)).toMatchObject({
       status: to,
@@ -64,8 +80,7 @@ describe('task', () => {
     ['pending', 'pending'],
     ['in_progress', 'in_progress'],
     ['completed', 'completed'],
-    ['completed', 'in_progress'],
   ])('rejects %s -> %s', (from, to) => {
-    expect(() => changeTaskStatus(inStatus(from), to, t1)).toThrow('cannot change');
+    expect(() => changeTaskStatus(inStatus(from), to, t1)).toThrow('already');
   });
 });

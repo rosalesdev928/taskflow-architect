@@ -1,5 +1,5 @@
 import type { EventOutbox } from '../../shared/application/events.js';
-import type { Task, TaskStatus } from '../domain/task.js';
+import type { Task, TaskPriority, TaskStatus } from '../domain/task.js';
 
 export interface TaskCursor {
   createdAt: Date;
@@ -9,8 +9,19 @@ export interface TaskCursor {
 export interface TaskQuery {
   userId: string;
   status?: TaskStatus | undefined;
+  priority?: TaskPriority | undefined;
+  /** Text to find in the title, the description or a label. */
+  search?: string | undefined;
   after?: TaskCursor | undefined;
   limit: number;
+}
+
+export interface TaskSummary {
+  byStatus: Record<TaskStatus, number>;
+  /** Not completed and due before today. */
+  overdue: number;
+  /** The last 14 days, oldest first, including those without tasks. */
+  completedByDay: { date: string; count: number }[];
 }
 
 export interface Idempotency {
@@ -30,6 +41,7 @@ export interface TaskRepository {
   find(userId: string, id: string): Promise<Task | null>;
   /** Newest first. */
   list(query: TaskQuery): Promise<Task[]>;
+  summarize(userId: string, timeZone: string, now: Date): Promise<TaskSummary>;
   /** False when the stored version is no longer `expectedVersion`. */
   update(task: Task, expectedVersion: number): Promise<boolean>;
   /** Returns the deleted task, or null when there was none. */

@@ -1,7 +1,7 @@
 import { type Generated, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { AppConfig } from '../../config.js';
-import type { TaskStatus } from '../../tasks/domain/task.js';
+import type { TaskPriority, TaskStatus } from '../../tasks/domain/task.js';
 import type { EventEnvelope } from '../application/events.js';
 
 export interface Database {
@@ -21,6 +21,10 @@ export interface Database {
     title: string;
     description: string;
     status: TaskStatus;
+    priority: TaskPriority;
+    /** A calendar day, YYYY-MM-DD. */
+    due_date: string | null;
+    labels: string[];
     version: number;
     idempotency_key: string | null;
     idempotency_fingerprint: string | null;
@@ -51,6 +55,9 @@ export interface Database {
     error: string | null;
   };
 }
+
+// A calendar day has no time zone, so it must not become a JavaScript date.
+pg.types.setTypeParser(pg.types.builtins.DATE, (day) => day);
 
 export type Db = Kysely<Database>;
 export const DB = Symbol('Database');

@@ -1,5 +1,5 @@
 import { sql } from 'kysely';
-import type { Db } from '../../shared/infrastructure/database.js';
+import type { Database, Db } from '../../shared/infrastructure/database.js';
 import type { User, UserRepository } from '../application/ports.js';
 
 export class KyselyUserRepository implements UserRepository {
@@ -26,12 +26,22 @@ export class KyselyUserRepository implements UserRepository {
       .selectAll()
       .where(sql<boolean>`lower(email) = lower(${email})`)
       .executeTakeFirst();
-    if (!row) return null;
-    return {
-      id: row.id,
-      email: row.email,
-      passwordHash: row.password_hash,
-      createdAt: row.created_at,
-    };
+    return row ? toUser(row) : null;
+  }
+
+  async findById(id: string): Promise<User | null> {
+    const row = await this.db
+      .selectFrom('app.users')
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst();
+    return row ? toUser(row) : null;
   }
 }
+
+const toUser = (row: Database['app.users']): User => ({
+  id: row.id,
+  email: row.email,
+  passwordHash: row.password_hash,
+  createdAt: row.created_at,
+});

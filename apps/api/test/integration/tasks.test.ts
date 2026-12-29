@@ -38,13 +38,13 @@ describe('task lifecycle', () => {
     expect((await request('DELETE', path)).status).toBe(404);
   });
 
-  it('rejects a stale version and a forbidden transition', async () => {
+  it('rejects a stale version and a repeated status', async () => {
     const { id } = await create();
     const change = (version: number, status: string) =>
       request('PATCH', `/tasks/${id}/status`, { version, status });
     expect((await change(1, 'completed')).status).toBe(200);
     expect((await change(1, 'pending')).status).toBe(409);
-    expect((await change(2, 'in_progress')).status).toBe(409);
+    expect((await change(2, 'completed')).status).toBe(409);
   });
 
   it('accepts one of several simultaneous edits', async () => {
@@ -69,6 +69,86 @@ it("never exposes or changes another user's task", async () => {
   expect(attempts.map((attempt) => attempt.status)).toEqual([404, 404, 404, 404]);
   expect((await stranger('GET', '/tasks')).body.items).toEqual([]);
   expect((await request('GET', path)).body).toMatchObject({ title: 'private', version: 1 });
+});
+
+describe('planning', () => {
+  it('stores priority, due date and labels, and clears the date', async () => {
+    const planned = { title: 'Plan', priority: 'high', dueDate: '2028-02-29', labels: ['Web'] };
+    const { body } = await request('POST', '/tasks', planned);
+    expect(body).toMatchObject(planned);
+    const edit = await request('PATCH', `/tasks/${body.id}`, { version: 1, dueDate: null });
+    expect(edit.body).toMatchObject({ ...planned, dueDate: null });
+    expect(await create()).toMatchObject({ priority: 'medium', dueDate: null, labels: [] });
+  });
+
+  it.each([
+    { priority: 'urgent' },
+    { priority: null },
+    { dueDate: '2027-02-29' },
+    { dueDate: '0000-01-01' },
+    { dueDate: '2027-01-01T10:00:00Z' },
+    { labels: 'web' },
+    { labels: [''] },
+    { labels: ['a\0'] },
+    { labels: ['x'.repeat(31)] },
+    { labels: ['a', 'b', 'c', 'd', 'e', 'f'] },
+  ])('rejects %j', async (fields) => {
+    expect((await request('POST', '/tasks', { title: 'x', ...fields })).status).toBe(400);
+  });
+
+  it('searches text literally in titles, descriptions and labels', async () => {
+    await request('POST', '/tasks', { title: 'Reach 100% coverage' });
+    await request('POST', '/tasks', { title: 'Other', description: 'the COVERAGE report' });
+    await request('POST', '/tasks', { title: 'Third', labels: ['Coverage'], priority: 'high' });
+    await request('POST', '/tasks', { title: '1000 users' });
+    const titles = async (query: object) => {
+      const { body } = await request('GET', `/tasks?${new URLSearchParams({ ...query })}`);
+      return body.items.map((task: { title: string }) => task.title);
+    };
+    expect(await titles({ search: ' coverage ' })).toEqual([
+      'Third',
+      'Other',
+      'Reach 100% coverage',
+    ]);
+    expect(await titles({ search: '100%' })).toEqual(['Reach 100% coverage']);
+    expect(await titles({ search: 'coverage', priority: 'high' })).toEqual(['Third']);
+    expect(await titles({ search: '\\' })).toEqual([]);
+  });
+});
+
+describe('summary', () => {
+  it('counts by status, overdue tasks and completions of the last 14 days', async () => {
+    const empty = (await request('GET', '/tasks/summary')).body;
+    expect(empty).toMatchObject({ byStatus: { pending: 0, in_progress: 0, completed: 0 } });
+    expect(empty.completedByDay).toHaveLength(14);
+
+    await request('POST', '/tasks', { title: 'late', dueDate: '2020-01-01' });
+    await request('POST', '/tasks', { title: 'in time', dueDate: '2999-01-01' });
+    const done = (await request('POST', '/tasks', { title: 'done', dueDate: '2020-01-01' })).body;
+    await request('PATCH', `/tasks/${done.id}/status`, { version: 1, status: 'completed' });
+
+    const { body } = await request('GET', '/tasks/summary?timeZone=America/Lima');
+    expect(body).toMatchObject({
+      byStatus: { pending: 2, in_progress: 0, completed: 1 },
+      overdue: 1,
+    });
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format();
+    expect(body.completedByDay.at(-1)).toEqual({ date: today, count: 1 });
+    const { request: stranger } = await signUp(app);
+    expect((await stranger('GET', '/tasks/summary')).body.byStatus.pending).toBe(0);
+  });
+
+  it.each(['Mars/Base', '+05:00', ''])('rejects the time zone "%s"', async (timeZone) => {
+    const query = new URLSearchParams({ timeZone });
+    expect((await request('GET', `/tasks/summary?${query}`)).status).toBe(400);
+  });
+});
+
+it('returns the signed-in user', async () => {
+  const { request: me, credentials } = await signUp(app);
+  const { status, body } = await me('GET', '/users/me');
+  expect(status).toBe(200);
+  expect(body).toEqual({ id: expect.any(String), email: credentials.email });
 });
 
 describe('idempotency key', () => {

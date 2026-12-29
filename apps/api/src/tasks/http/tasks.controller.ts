@@ -34,6 +34,7 @@ import { CreateTask } from '../application/create-task.js';
 import { DeleteTask } from '../application/delete-task.js';
 import { GetTask } from '../application/get-task.js';
 import { ListTasks } from '../application/list-tasks.js';
+import { SummarizeTasks } from '../application/summarize-tasks.js';
 import { ChangeTaskStatus, EditTask } from '../application/update-task.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import {
@@ -41,8 +42,10 @@ import {
   CreateTaskDto,
   EditTaskDto,
   ListTasksDto,
+  SummaryQueryDto,
   TaskPageResponse,
   TaskResponse,
+  TaskSummaryResponse,
 } from './task.dto.js';
 
 @ApiTags('tasks')
@@ -55,6 +58,7 @@ export class TasksController {
     @Inject(CreateTask) private readonly createTask: CreateTask,
     @Inject(ListTasks) private readonly listTasks: ListTasks,
     @Inject(GetTask) private readonly getTask: GetTask,
+    @Inject(SummarizeTasks) private readonly summarizeTasks: SummarizeTasks,
     @Inject(EditTask) private readonly editTask: EditTask,
     @Inject(ChangeTaskStatus) private readonly changeTaskStatus: ChangeTaskStatus,
     @Inject(DeleteTask) private readonly deleteTask: DeleteTask,
@@ -80,8 +84,7 @@ export class TasksController {
     }
     const { task, created } = await this.createTask.execute({
       userId,
-      title: body.title,
-      description: body.description,
+      ...body,
       idempotencyKey: idempotencyKey || undefined,
     });
     reply.status(created ? 201 : 200);
@@ -94,6 +97,8 @@ export class TasksController {
     const page = await this.listTasks.execute({
       userId,
       status: query.status,
+      priority: query.priority,
+      search: query.search?.trim(),
       limit: query.limit,
       after: query.cursor ? decodeCursor(query.cursor) : undefined,
     });
@@ -101,6 +106,15 @@ export class TasksController {
       items: page.items.map(TaskResponse.from),
       nextCursor: page.next && encodeCursor(page.next),
     };
+  }
+
+  @Get('summary')
+  @ApiOkResponse({ type: TaskSummaryResponse })
+  summary(
+    @UserId() userId: string,
+    @Query() { timeZone }: SummaryQueryDto,
+  ): Promise<TaskSummaryResponse> {
+    return this.summarizeTasks.execute(userId, timeZone);
   }
 
   @Get(':id')
@@ -122,18 +136,16 @@ export class TasksController {
   async edit(
     @UserId() userId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() { version, title, description }: EditTaskDto,
+    @Body() { version, ...changes }: EditTaskDto,
   ): Promise<TaskResponse> {
-    return TaskResponse.from(
-      await this.editTask.execute({ userId, id, version }, { title, description }),
-    );
+    return TaskResponse.from(await this.editTask.execute({ userId, id, version }, changes));
   }
 
   @Patch(':id/status')
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOkResponse({ type: TaskResponse })
   @ApiNotFoundResponse()
-  @ApiConflictResponse({ description: 'Stale version or transition not allowed' })
+  @ApiConflictResponse({ description: 'Stale version, or the task already has that status' })
   async changeStatus(
     @UserId() userId: string,
     @Param('id', ParseUUIDPipe) id: string,

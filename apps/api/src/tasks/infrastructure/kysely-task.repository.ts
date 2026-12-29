@@ -1,7 +1,13 @@
 import { type Selectable, sql } from 'kysely';
 import { AppError } from '../../shared/domain/app-error.js';
 import type { Database, Db } from '../../shared/infrastructure/database.js';
-import type { Idempotency, InsertResult, TaskQuery, TaskRepository } from '../application/ports.js';
+import type {
+  Idempotency,
+  InsertResult,
+  TaskQuery,
+  TaskRepository,
+  TaskSummary,
+} from '../application/ports.js';
 import type { Task } from '../domain/task.js';
 
 const MAX_INSERT_ATTEMPTS = 3;
@@ -48,9 +54,20 @@ export class KyselyTaskRepository implements TaskRepository {
     return row ? toTask(row) : null;
   }
 
-  async list({ userId, status, after, limit }: TaskQuery): Promise<Task[]> {
+  async list({ userId, status, priority, search, after, limit }: TaskQuery): Promise<Task[]> {
     let query = this.db.selectFrom('app.tasks').selectAll().where('user_id', '=', userId);
     if (status) query = query.where('status', '=', status);
+    if (priority) query = query.where('priority', '=', priority);
+    if (search) {
+      const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
+      query = query.where((is) =>
+        is.or([
+          is('title', 'ilike', pattern),
+          is('description', 'ilike', pattern),
+          sql<boolean>`EXISTS (SELECT FROM unnest(labels) label WHERE label ILIKE ${pattern})`,
+        ]),
+      );
+    }
     if (after) {
       query = query.where(sql<boolean>`(created_at, id) < (${after.createdAt}, ${after.id}::uuid)`);
     }
@@ -60,6 +77,37 @@ export class KyselyTaskRepository implements TaskRepository {
       .limit(limit)
       .execute();
     return rows.map(toTask);
+  }
+
+  async summarize(userId: string, timeZone: string, now: Date): Promise<TaskSummary> {
+    const today = sql`(${now}::timestamptz AT TIME ZONE ${timeZone})::date`;
+    const { rows } = await sql<{
+      pending: number;
+      in_progress: number;
+      completed: number;
+      overdue: number;
+      by_day: TaskSummary['completedByDay'];
+    }>`
+      WITH mine AS MATERIALIZED (
+        SELECT status, due_date, (completed_at AT TIME ZONE ${timeZone})::date AS completed_on
+        FROM app.tasks WHERE user_id = ${userId}
+      ), per_day AS (
+        SELECT completed_on, count(*)::int AS count FROM mine
+        WHERE completed_on > ${today} - 14 GROUP BY completed_on
+      )
+      SELECT
+        count(*) FILTER (WHERE status = 'pending')::int AS pending,
+        count(*) FILTER (WHERE status = 'in_progress')::int AS in_progress,
+        count(*) FILTER (WHERE status = 'completed')::int AS completed,
+        count(*) FILTER (WHERE status <> 'completed' AND due_date < ${today})::int AS overdue,
+        (SELECT json_agg(json_build_object('date', day, 'count', coalesce(count, 0)) ORDER BY day)
+           FROM (SELECT ${today} - ago AS day FROM generate_series(0, 13) ago) days
+           LEFT JOIN per_day ON completed_on = day) AS by_day
+      FROM mine
+    `.execute(this.db);
+    // An aggregate without GROUP BY always returns one row.
+    const { by_day, overdue, ...byStatus } = rows[0] as (typeof rows)[number];
+    return { byStatus, overdue, completedByDay: by_day };
   }
 
   async update(task: Task, expectedVersion: number): Promise<boolean> {
@@ -92,6 +140,9 @@ function toRow(task: Task) {
     title: task.title,
     description: task.description,
     status: task.status,
+    priority: task.priority,
+    due_date: task.dueDate,
+    labels: [...task.labels],
     version: task.version,
     created_at: task.createdAt,
     updated_at: task.updatedAt,
@@ -106,6 +157,9 @@ function toTask(row: Selectable<Database['app.tasks']>): Task {
     title: row.title,
     description: row.description,
     status: row.status,
+    priority: row.priority,
+    dueDate: row.due_date,
+    labels: row.labels,
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

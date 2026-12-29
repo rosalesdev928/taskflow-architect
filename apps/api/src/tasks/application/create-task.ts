@@ -2,14 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Clock } from '../../shared/application/clock.js';
 import type { UnitOfWork } from '../../shared/application/unit-of-work.js';
 import { AppError } from '../../shared/domain/app-error.js';
-import { createTask, type Task } from '../domain/task.js';
+import { createTask, type NewTask, type Task } from '../domain/task.js';
 import { taskEvent } from '../domain/task-events.js';
 import type { InsertResult, TaskStores } from './ports.js';
 
-export interface CreateTaskInput {
-  userId: string;
-  title: string;
-  description?: string | undefined;
+export interface CreateTaskInput extends Omit<NewTask, 'id'> {
   idempotencyKey?: string | undefined;
 }
 
@@ -35,7 +32,7 @@ export class CreateTask {
   }
 }
 
-const fingerprint = ({ title, description }: Task): string =>
+const fingerprint = ({ title, description, priority, dueDate, labels }: Task): string =>
   createHash('sha256')
-    .update(JSON.stringify([title, description]))
+    .update(JSON.stringify([title, description, priority, dueDate, labels]))
     .digest('hex');

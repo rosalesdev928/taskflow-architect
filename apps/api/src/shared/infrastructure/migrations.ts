@@ -136,6 +136,17 @@ const migrations: Record<string, Migration> = {
       await sql`CREATE INDEX reports_user_idx ON analytics.reports (user_id)`.execute(db);
     },
   },
+  '007_task_planning': {
+    async up(db) {
+      await sql`
+        ALTER TABLE app.tasks
+          ADD COLUMN priority text NOT NULL DEFAULT 'medium'
+            CHECK (priority IN ('low', 'medium', 'high')),
+          ADD COLUMN due_date date,
+          ADD COLUMN labels text[] NOT NULL DEFAULT '{}' CHECK (cardinality(labels) <= 5)
+      `.execute(db);
+    },
+  },
 };
 
 /** Applies pending migrations and returns their names. */

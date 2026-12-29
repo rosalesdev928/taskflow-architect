@@ -9,6 +9,7 @@ import { DeleteTask } from './application/delete-task.js';
 import { GetTask } from './application/get-task.js';
 import { ListTasks } from './application/list-tasks.js';
 import type { TaskRepository, TaskStores } from './application/ports.js';
+import { SummarizeTasks } from './application/summarize-tasks.js';
 import { ChangeTaskStatus, EditTask } from './application/update-task.js';
 import { TasksController } from './http/tasks.controller.js';
 import { KyselyTaskRepository } from './infrastructure/kysely-task.repository.js';
@@ -41,7 +42,7 @@ const onUnitOfWork = (
 @Module({
   controllers: [TasksController],
   providers: [
-    ...[ListTasks, GetTask, EditTask].map(onRepository),
+    ...[ListTasks, GetTask, SummarizeTasks, EditTask].map(onRepository),
     ...[CreateTask, ChangeTaskStatus, DeleteTask].map(onUnitOfWork),
   ],
 })

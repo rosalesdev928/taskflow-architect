@@ -13,6 +13,9 @@ function repository(overrides: Partial<TaskRepository> = {}) {
     insert: async (inserted) => ({ task: inserted, created: true }),
     find: async (userId, id) => (userId === task.userId && id === task.id ? task : null),
     list: async () => [],
+    summarize: async () => {
+      throw new Error('not used');
+    },
     update: async (updated) => {
       saved.push(updated);
       return true;

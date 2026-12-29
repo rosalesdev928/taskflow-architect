@@ -3,29 +3,39 @@ import { AppError } from '../../shared/domain/app-error.js';
 export const TASK_STATUSES = ['pending', 'in_progress', 'completed'] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
+export const TASK_PRIORITIES = ['low', 'medium', 'high'] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+export const MAX_LABELS = 5;
+
 export interface Task {
   readonly id: string;
   readonly userId: string;
   readonly title: string;
   readonly description: string;
   readonly status: TaskStatus;
+  readonly priority: TaskPriority;
+  /** A calendar day, YYYY-MM-DD: the same one in every time zone. */
+  readonly dueDate: string | null;
+  readonly labels: readonly string[];
   readonly version: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly completedAt: Date | null;
 }
 
-const ALLOWED_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
-  pending: ['in_progress', 'completed'],
-  in_progress: ['pending', 'completed'],
-  completed: ['pending'],
-};
+export interface TaskChanges {
+  title?: string | undefined;
+  description?: string | undefined;
+  priority?: TaskPriority | undefined;
+  dueDate?: string | null | undefined;
+  labels?: readonly string[] | undefined;
+}
 
-export interface NewTask {
+export interface NewTask extends TaskChanges {
   id: string;
   userId: string;
   title: string;
-  description?: string | undefined;
 }
 
 export function createTask(input: NewTask, now: Date): Task {
@@ -35,6 +45,9 @@ export function createTask(input: NewTask, now: Date): Task {
     title: normalizeTitle(input.title),
     description: input.description ?? '',
     status: 'pending',
+    priority: input.priority ?? 'medium',
+    dueDate: input.dueDate ?? null,
+    labels: normalizeLabels(input.labels ?? []),
     version: 1,
     createdAt: now,
     updatedAt: now,
@@ -42,24 +55,22 @@ export function createTask(input: NewTask, now: Date): Task {
   };
 }
 
-export interface TaskChanges {
-  title?: string | undefined;
-  description?: string | undefined;
-}
-
 export function editTask(task: Task, changes: TaskChanges, now: Date): Task {
   return {
     ...task,
     title: changes.title === undefined ? task.title : normalizeTitle(changes.title),
     description: changes.description ?? task.description,
+    priority: changes.priority ?? task.priority,
+    dueDate: changes.dueDate === undefined ? task.dueDate : changes.dueDate,
+    labels: changes.labels ? normalizeLabels(changes.labels) : task.labels,
     version: task.version + 1,
     updatedAt: now,
   };
 }
 
 export function changeTaskStatus(task: Task, status: TaskStatus, now: Date): Task {
-  if (!ALLOWED_TRANSITIONS[task.status].includes(status)) {
-    throw new AppError('conflict', `A ${task.status} task cannot change to ${status}`);
+  if (task.status === status) {
+    throw new AppError('conflict', `The task is already ${status}`);
   }
   return {
     ...task,
@@ -74,4 +85,17 @@ function normalizeTitle(title: string): string {
   const trimmed = title.trim();
   if (trimmed === '') throw new AppError('invalid', 'The title cannot be empty');
   return trimmed;
+}
+
+/** Drops blanks and repeated labels; "Web" and "web" are the same one. */
+function normalizeLabels(labels: readonly string[]): string[] {
+  const unique = new Map<string, string>();
+  for (const label of labels.map((value) => value.trim())) {
+    const key = label.toLowerCase();
+    if (label !== '' && !unique.has(key)) unique.set(key, label);
+  }
+  if (unique.size > MAX_LABELS) {
+    throw new AppError('invalid', `A task can have up to ${MAX_LABELS} labels`);
+  }
+  return [...unique.values()];
 }
