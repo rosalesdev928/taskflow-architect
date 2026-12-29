@@ -53,14 +53,23 @@ export interface Database {
 export type Db = Kysely<Database>;
 export const DB = Symbol('Database');
 
-export function createDb(config: AppConfig['db'], onIdleError: (error: Error) => void): Db {
+export function createDb(config: AppConfig['db'], onConnectionError: (error: Error) => void): Db {
   const pool = new pg.Pool({
     ...config,
     max: 10,
     connectionTimeoutMillis: 3_000,
     statement_timeout: 5_000,
+    // The server cannot enforce its own limit when it stops answering.
+    query_timeout: 10_000,
+    // Frees the rows held by a process that froze or vanished mid-transaction.
+    // Longer than the relay can take to publish a batch.
+    idle_in_transaction_session_timeout: 30_000,
+    maxLifetimeSeconds: 300,
+    keepAlive: true,
   });
-  // Without a listener, a dropped idle connection would crash the process.
-  pool.on('error', onIdleError);
+  // The pool only watches idle connections. One lost in the middle of a
+  // transaction would otherwise end the process.
+  pool.on('connect', (client) => client.on('error', onConnectionError));
+  pool.on('error', () => undefined); // Already reported by the client's own listener.
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }

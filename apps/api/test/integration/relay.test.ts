@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import amqp, { type Channel, type ChannelModel } from 'amqplib';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { runRelay } from '../../src/outbox/application/run-relay.js';
 import {
@@ -38,6 +40,11 @@ async function openAdmin() {
   admin.on('error', () => undefined);
   channel = await admin.createChannel();
 }
+
+const rabbitmqctl = async (...args: string[]) => {
+  const command = ['exec', broker.containerId, 'rabbitmqctl', '-q', ...args];
+  return (await promisify(execFile)('docker', command)).stdout;
+};
 
 /** Appends report events and returns their report ids, in order. */
 async function append(count: number): Promise<string[]> {
@@ -125,6 +132,7 @@ describe('outbox relay', () => {
       publisher,
       pollMs: 20,
       signal: stop.signal,
+      onPass: () => undefined,
       onPublished: () => undefined,
       onError: (error) => errors.push(error),
     });
@@ -133,13 +141,7 @@ describe('outbox relay', () => {
     };
     const before = await append(2);
     await settled(before);
-    await promisify(execFile)('docker', [
-      'exec',
-      broker.containerId,
-      'rabbitmqctl',
-      'close_all_connections',
-      'test',
-    ]);
+    await rabbitmqctl('close_all_connections', 'test');
     const after = await append(2);
     await settled(after);
     stop.abort();
@@ -148,6 +150,49 @@ describe('outbox relay', () => {
     await openAdmin();
     const ids = [...before, ...after];
     // At least once: a cut connection may repeat an event, never lose it.
+    expect(new Set(await received(ids))).toEqual(new Set(ids));
+  });
+
+  it('survives losing the database while it waits for the broker', async () => {
+    const ids = await append(3);
+    const cut = new KyselyOutboxQueue(db).drain(100, async () => {
+      await sql`
+        SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+        WHERE state = 'idle in transaction' AND query LIKE '%skip locked%'
+      `.execute(db);
+      await setTimeout(100);
+    });
+    await expect(cut).rejects.toThrow();
+    expect(await unpublished(ids)).toBe(3);
+    await drainAll(ids);
+    expect(await received(ids)).toEqual(ids);
+  });
+
+  it('lets the database release the events of a frozen relay', async () => {
+    const { rows } = await sql<{ limit: string }>`
+      SELECT current_setting('idle_in_transaction_session_timeout') AS limit
+    `.execute(db);
+    expect(rows).toEqual([{ limit: '30s' }]);
+  });
+
+  it('leaves no connections behind while the broker refuses messages', async () => {
+    // Counted on this side: a broker short of memory does not notice closed sockets.
+    const sockets = () =>
+      process.getActiveResourcesInfo().filter((name) => name === 'TCPSocketWrap').length;
+    const ids = await append(2);
+    const impatient = new AmqpEventPublisher(broker, 200);
+    const before = sockets();
+    await rabbitmqctl('set_vm_memory_high_watermark', 'absolute', '1MB');
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await expect(drainAll(ids, impatient)).rejects.toThrow('in time');
+      }
+      await expect.poll(sockets).toBeLessThanOrEqual(before);
+    } finally {
+      await rabbitmqctl('set_vm_memory_high_watermark', '0.6');
+    }
+    await drainAll(ids);
+    // The refused attempts may arrive too: delivery is at least once.
     expect(new Set(await received(ids))).toEqual(new Set(ids));
   });
 

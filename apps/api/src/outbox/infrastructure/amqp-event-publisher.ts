@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import type { Socket } from 'node:net';
 import amqp, { type ChannelModel, type ConfirmChannel } from 'amqplib';
 import type { RelayConfig } from '../../config.js';
 import type { EventEnvelope } from '../../shared/application/events.js';
@@ -16,7 +17,7 @@ export const topology: Topology = createRequire(import.meta.url)(
 );
 
 const CONNECT_TIMEOUT_MS = 5_000;
-const CONFIRM_TIMEOUT_MS = 10_000;
+const CLOSE_TIMEOUT_MS = 2_000;
 
 interface Session {
   connection: ChannelModel;
@@ -28,25 +29,33 @@ interface Session {
 export class AmqpEventPublisher implements EventPublisher {
   private session: Session | undefined;
 
-  constructor(private readonly config: RelayConfig['rabbitmq']) {}
+  constructor(
+    private readonly config: RelayConfig['rabbitmq'],
+    private readonly confirmTimeoutMs = 10_000,
+  ) {}
 
   async publish(events: EventEnvelope[]): Promise<void> {
     this.session ??= await this.connect();
-    const { channel, unroutable } = this.session;
+    const { connection, channel, unroutable } = this.session;
     try {
-      await withTimeout(Promise.all(events.map((event) => send(channel, event))));
+      await withTimeout(
+        Promise.all(events.map((event) => send(channel, event))),
+        this.confirmTimeoutMs,
+      );
       if (unroutable.size > 0) throw new Error(`${unroutable.size} events reached no queue`);
     } catch (error) {
-      await this.close();
+      this.session = undefined;
+      destroy(connection);
       throw error;
     }
   }
 
-  /** The next publish opens a new connection. */
   async close(): Promise<void> {
-    const session = this.session;
+    const connection = this.session?.connection;
     this.session = undefined;
-    await session?.connection.close().catch(() => undefined);
+    if (!connection) return;
+    await withTimeout(connection.close(), CLOSE_TIMEOUT_MS).catch(() => undefined);
+    destroy(connection);
   }
 
   private async connect(): Promise<Session> {
@@ -61,25 +70,38 @@ export class AmqpEventPublisher implements EventPublisher {
       if (this.session?.connection === connection) this.session = undefined;
     });
     try {
-      const channel = await connection.createConfirmChannel();
-      channel.on('error', () => undefined);
-      const unroutable = new Set<string>();
-      channel.on('return', (message) => unroutable.add(message.properties.messageId));
-      // Declared before the first publish: without a queue, events would be lost
-      // if the worker had never been started.
-      await channel.assertExchange(topology.exchange.name, topology.exchange.type);
-      for (const queue of topology.queues) {
-        await channel.assertQueue(queue.name, { durable: true, arguments: queue.arguments });
-      }
-      for (const { queue, routingKey } of topology.bindings) {
-        await channel.bindQueue(queue, topology.exchange.name, routingKey);
-      }
-      return { connection, channel, unroutable };
+      return await withTimeout(openSession(connection), CONNECT_TIMEOUT_MS);
     } catch (error) {
-      await connection.close().catch(() => undefined);
+      destroy(connection);
       throw error;
     }
   }
+}
+
+async function openSession(connection: ChannelModel): Promise<Session> {
+  const channel = await connection.createConfirmChannel();
+  channel.on('error', () => undefined);
+  const unroutable = new Set<string>();
+  channel.on('return', (message) => unroutable.add(message.properties.messageId));
+  // Declared before the first publish: without a queue, events would be lost
+  // if the worker had never been started.
+  await channel.assertExchange(topology.exchange.name, topology.exchange.type);
+  for (const queue of topology.queues) {
+    await channel.assertQueue(queue.name, { durable: true, arguments: queue.arguments });
+  }
+  for (const { queue, routingKey } of topology.bindings) {
+    await channel.bindQueue(queue, topology.exchange.name, routingKey);
+  }
+  return { connection, channel, unroutable };
+}
+
+/**
+ * Cuts the socket at once. A polite close waits for the broker, which stops
+ * reading while it is short of memory or disk, and the connection would leak.
+ */
+function destroy(connection: ChannelModel): void {
+  const { stream } = connection.connection as unknown as { stream: Socket };
+  stream.destroy();
 }
 
 function send(channel: ConfirmChannel, event: EventEnvelope): Promise<void> {
@@ -101,16 +123,13 @@ function send(channel: ConfirmChannel, event: EventEnvelope): Promise<void> {
   });
 }
 
-async function withTimeout(work: Promise<unknown>): Promise<void> {
+async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error('The broker did not confirm in time')),
-      CONFIRM_TIMEOUT_MS,
-    );
+    timer = setTimeout(() => reject(new Error('The broker did not answer in time')), ms);
   });
   try {
-    await Promise.race([work, timeout]);
+    return await Promise.race([work, timeout]);
   } finally {
     clearTimeout(timer);
   }
