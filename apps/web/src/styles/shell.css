@@ -254,14 +254,18 @@
     padding-left: 0.25rem;
   }
 
-  .account .theme-switch,
+  .account .theme-switch {
+    flex: 1 0 auto;
+  }
+
   .account .theme-switch button {
     flex: 1;
   }
 
   .user {
     display: flex;
-    flex: 1;
+    /* Wide enough to go below the two switches. */
+    flex: 1 1 8rem;
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
