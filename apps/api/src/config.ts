@@ -10,7 +10,14 @@ export interface AppConfig {
   cookieSecure: boolean;
   /** Addresses or CIDR ranges allowed to set X-Forwarded-For. */
   trustedProxies: string[];
-  rateLimit: { windowSeconds: number; auth: number; default: number };
+  rateLimit: {
+    windowSeconds: number;
+    auth: number;
+    default: number;
+    /** Login attempts per email, from any address. */
+    account: number;
+    accountWindowSeconds: number;
+  };
 }
 
 export const CONFIG = Symbol('AppConfig');
@@ -20,8 +27,13 @@ type Env = Record<string, string | undefined>;
 export function loadConfig(env: Env): AppConfig {
   const jwtSecret = required(env, 'JWT_SECRET');
   if (jwtSecret.length < 32) throw new Error('JWT_SECRET must have at least 32 characters');
-  if (env.NODE_ENV === 'production' && jwtSecret.startsWith('change-me')) {
+  if (jwtSecret.startsWith('change-me')) {
     throw new Error('JWT_SECRET still has the example value');
+  }
+  const webOrigins = list(env.WEB_ORIGINS);
+  const cookieSecure = env.COOKIE_SECURE !== 'false';
+  if (!cookieSecure && !(webOrigins.length > 0 && webOrigins.every(isLocal))) {
+    throw new Error('COOKIE_SECURE=false is only allowed when every WEB_ORIGINS is localhost');
   }
   return {
     port: integer(env, 'API_PORT', 3001),
@@ -35,13 +47,15 @@ export function loadConfig(env: Env): AppConfig {
     jwtSecret,
     accessTokenTtlSeconds: integer(env, 'ACCESS_TOKEN_TTL_SECONDS', 15 * 60),
     refreshTokenTtlSeconds: integer(env, 'REFRESH_TOKEN_TTL_SECONDS', 7 * 24 * 60 * 60),
-    webOrigins: list(env.WEB_ORIGINS),
-    cookieSecure: env.COOKIE_SECURE !== 'false',
+    webOrigins,
+    cookieSecure,
     trustedProxies: list(env.TRUSTED_PROXIES),
     rateLimit: {
       windowSeconds: integer(env, 'RATE_LIMIT_WINDOW_SECONDS', 60),
       auth: integer(env, 'RATE_LIMIT_AUTH', 10),
       default: integer(env, 'RATE_LIMIT_DEFAULT', 300),
+      account: integer(env, 'RATE_LIMIT_ACCOUNT', 20),
+      accountWindowSeconds: integer(env, 'RATE_LIMIT_ACCOUNT_WINDOW_SECONDS', 15 * 60),
     },
   };
 }
@@ -68,6 +82,9 @@ function integer(env: Env, name: string, fallback: number): number {
   if (!/^[1-9]\d*$/.test(value)) throw new Error(`${name} must be a positive integer`);
   return Number(value);
 }
+
+const isLocal = (origin: string): boolean =>
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
 function list(value: string | undefined): string[] {
   return (value ?? '')

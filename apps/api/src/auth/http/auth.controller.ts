@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import {
   ApiConflictResponse,
@@ -12,6 +13,8 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { type AppConfig, CONFIG } from '../../config.js';
 import { AppError } from '../../shared/domain/app-error.js';
 import { Public, RateLimit } from '../../shared/http/decorators.js';
+import { enforceRateLimit } from '../../shared/http/rate-limit.guard.js';
+import { RateLimiter } from '../../shared/infrastructure/rate-limiter.js';
 import { RegisterUser } from '../application/register-user.js';
 import { Login, Logout, RefreshAccess, type SessionTokens } from '../application/sessions.js';
 import { LoginDto, RegisterDto, SessionResponse, UserResponse } from './auth.dto.js';
@@ -29,6 +32,7 @@ export class AuthController {
     @Inject(Login) private readonly loginUser: Login,
     @Inject(RefreshAccess) private readonly refreshAccess: RefreshAccess,
     @Inject(Logout) private readonly logoutUser: Logout,
+    @Inject(RateLimiter) private readonly limiter: RateLimiter,
   ) {}
 
   @Post('register')
@@ -48,6 +52,10 @@ export class AuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<SessionResponse> {
     this.assertTrustedOrigin(request);
+    // Counted whether or not the account exists, so the limit reveals nothing.
+    const account = createHash('sha256').update(body.email).digest('hex');
+    const { account: limit, accountWindowSeconds } = this.config.rateLimit;
+    await enforceRateLimit(this.limiter, reply, `account:${account}`, limit, accountWindowSeconds);
     return this.respond(reply, await this.loginUser.execute(body.email, body.password));
   }
 
@@ -82,10 +90,7 @@ export class AuthController {
     reply.clearCookie(REFRESH_COOKIE, this.cookieOptions());
   }
 
-  /**
-   * Browsers send and store the cookie on their own, so requests that use or
-   * set it must come from a known site.
-   */
+  /** Browsers may only create, use or end a cookie session from a known site. */
   private assertTrustedOrigin(request: FastifyRequest): void {
     const { origin } = request.headers;
     if (origin && !this.config.webOrigins.includes(origin)) {

@@ -70,6 +70,21 @@ describe('register and login', () => {
   });
 });
 
+it('rejects a login form sent by another site', async () => {
+  const { credentials } = await signUp(app);
+  const login = await app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/login',
+    headers: {
+      origin: 'http://evil.test',
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    payload: new URLSearchParams(credentials).toString(),
+  });
+  expect(login.statusCode).toBe(403);
+  expect(login.headers).not.toHaveProperty('set-cookie');
+});
+
 describe('refresh', () => {
   it('rotates the token and returns a working access token', async () => {
     const { refreshToken } = await signUp(app);

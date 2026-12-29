@@ -23,7 +23,13 @@ export async function startApp(
     webOrigins: [ORIGIN],
     cookieSecure: true,
     trustedProxies: [],
-    rateLimit: { windowSeconds: 60, auth: 10_000, default: 10_000 },
+    rateLimit: {
+      windowSeconds: 60,
+      auth: 10_000,
+      default: 10_000,
+      account: 10_000,
+      accountWindowSeconds: 60,
+    },
     ...overrides,
   });
   await app.init();
