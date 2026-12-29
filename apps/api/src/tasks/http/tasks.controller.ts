@@ -32,16 +32,20 @@ import { AppError } from '../../shared/domain/app-error.js';
 import { UserId } from '../../shared/http/decorators.js';
 import { CreateTask } from '../application/create-task.js';
 import { DeleteTask } from '../application/delete-task.js';
+import { GetActivity } from '../application/get-activity.js';
 import { GetTask } from '../application/get-task.js';
 import { ListTasks } from '../application/list-tasks.js';
 import { SummarizeTasks } from '../application/summarize-tasks.js';
-import { ChangeTaskStatus, EditTask } from '../application/update-task.js';
+import { ChangeTaskStatus, EditTask, PlaceTask } from '../application/update-task.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import {
+  ActivityListResponse,
+  ActivityResponse,
   ChangeStatusDto,
   CreateTaskDto,
   EditTaskDto,
   ListTasksDto,
+  PlaceTaskDto,
   SummaryQueryDto,
   TaskPageResponse,
   TaskResponse,
@@ -61,6 +65,8 @@ export class TasksController {
     @Inject(SummarizeTasks) private readonly summarizeTasks: SummarizeTasks,
     @Inject(EditTask) private readonly editTask: EditTask,
     @Inject(ChangeTaskStatus) private readonly changeTaskStatus: ChangeTaskStatus,
+    @Inject(PlaceTask) private readonly placeTask: PlaceTask,
+    @Inject(GetActivity) private readonly getActivity: GetActivity,
     @Inject(DeleteTask) private readonly deleteTask: DeleteTask,
   ) {}
 
@@ -97,6 +103,7 @@ export class TasksController {
     const page = await this.listTasks.execute({
       userId,
       status: query.status,
+      projectId: query.projectId,
       priority: query.priority,
       search: query.search?.trim(),
       limit: query.limit,
@@ -110,11 +117,8 @@ export class TasksController {
 
   @Get('summary')
   @ApiOkResponse({ type: TaskSummaryResponse })
-  summary(
-    @UserId() userId: string,
-    @Query() { timeZone }: SummaryQueryDto,
-  ): Promise<TaskSummaryResponse> {
-    return this.summarizeTasks.execute(userId, timeZone);
+  summary(@UserId() userId: string, @Query() query: SummaryQueryDto): Promise<TaskSummaryResponse> {
+    return this.summarizeTasks.execute({ userId, ...query });
   }
 
   @Get(':id')
@@ -152,6 +156,30 @@ export class TasksController {
     @Body() { version, status }: ChangeStatusDto,
   ): Promise<TaskResponse> {
     return TaskResponse.from(await this.changeTaskStatus.execute({ userId, id, version }, status));
+  }
+
+  @Patch(':id/place')
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: TaskResponse })
+  @ApiNotFoundResponse()
+  @ApiConflictResponse({ description: 'Stale version, or the task above left the column' })
+  async place(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { version, ...place }: PlaceTaskDto,
+  ): Promise<TaskResponse> {
+    return TaskResponse.from(await this.placeTask.execute({ userId, id, version }, place));
+  }
+
+  @Get(':id/activity')
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: ActivityListResponse })
+  @ApiNotFoundResponse()
+  async activity(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ActivityListResponse> {
+    return { items: (await this.getActivity.execute(userId, id)).map(ActivityResponse.from) };
   }
 
   @Delete(':id')

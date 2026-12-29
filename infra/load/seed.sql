@@ -10,10 +10,11 @@ CREATE TEMP TABLE owners AS
 SELECT id, split_part(split_part(email, '@', 1), '-', 2)::int AS n FROM app.users;
 
 INSERT INTO app.tasks (id, user_id, title, description, status, version, idempotency_key,
-                       created_at, updated_at, completed_at)
+                       created_at, updated_at, completed_at, position)
 SELECT gen_random_uuid(), owners.id, 'Task ' || t.n, repeat('lorem ipsum ', 1 + t.n % 40), t.status,
        1, CASE WHEN t.n % 2 = 0 THEN gen_random_uuid()::text END,
-       t.created_at, t.created_at, CASE WHEN t.status = 'completed' THEN t.created_at END
+       t.created_at, t.created_at, CASE WHEN t.status = 'completed' THEN t.created_at END,
+       floor(extract(epoch FROM t.created_at) * 1000)
 FROM (
   SELECT n,
          1 + floor(2000 * power(random(), 3))::int AS owner,

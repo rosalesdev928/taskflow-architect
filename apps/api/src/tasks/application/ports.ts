@@ -1,8 +1,9 @@
 import type { EventOutbox } from '../../shared/application/events.js';
+import type { Activity } from '../domain/activity.js';
 import type { Task, TaskPriority, TaskStatus } from '../domain/task.js';
 
 export interface TaskCursor {
-  createdAt: Date;
+  position: string;
   id: string;
 }
 
@@ -10,10 +11,18 @@ export interface TaskQuery {
   userId: string;
   status?: TaskStatus | undefined;
   priority?: TaskPriority | undefined;
+  projectId?: string | undefined;
   /** Text to find in the title, the description or a label. */
   search?: string | undefined;
   after?: TaskCursor | undefined;
   limit: number;
+}
+
+export interface SummaryQuery {
+  userId: string;
+  projectId?: string | undefined;
+  /** Decides when a day starts for the user. */
+  timeZone: string;
 }
 
 export interface TaskSummary {
@@ -39,17 +48,29 @@ export interface TaskRepository {
    */
   insert(task: Task, idempotency?: Idempotency): Promise<InsertResult | 'key_reused'>;
   find(userId: string, id: string): Promise<Task | null>;
-  /** Newest first. */
+  /** In the order chosen by the user; new tasks go first. */
   list(query: TaskQuery): Promise<Task[]>;
-  summarize(userId: string, timeZone: string, now: Date): Promise<TaskSummary>;
+  summarize(query: SummaryQuery, now: Date): Promise<TaskSummary>;
+  /**
+   * The position for `task` right after another one of a column, or first if it is null.
+   * Returns null when that other task is not in the column.
+   */
+  positionAfter(task: Task, status: TaskStatus, afterId: string | null): Promise<string | null>;
   /** False when the stored version is no longer `expectedVersion`. */
   update(task: Task, expectedVersion: number): Promise<boolean>;
   /** Returns the deleted task, or null when there was none. */
   delete(userId: string, id: string): Promise<Task | null>;
 }
 
+export interface ActivityLog {
+  append(taskId: string, activity: Activity): Promise<void>;
+  /** Newest first. */
+  list(taskId: string, limit: number): Promise<Activity[]>;
+}
+
 /** What a task change writes in one transaction. */
 export interface TaskStores {
   tasks: TaskRepository;
+  activity: ActivityLog;
   events: EventOutbox;
 }

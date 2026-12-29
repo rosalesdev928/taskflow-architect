@@ -15,6 +15,6 @@ export class ListTasks {
     const items = rows.slice(0, query.limit);
     const last = items.at(-1);
     const hasMore = rows.length > query.limit;
-    return { items, next: hasMore && last ? { createdAt: last.createdAt, id: last.id } : null };
+    return { items, next: hasMore && last ? { position: last.position, id: last.id } : null };
   }
 }

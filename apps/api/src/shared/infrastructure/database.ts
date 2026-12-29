@@ -1,7 +1,9 @@
-import { type Generated, Kysely, PostgresDialect } from 'kysely';
+import { type ColumnType, type Generated, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { AppConfig } from '../../config.js';
-import type { TaskPriority, TaskStatus } from '../../tasks/domain/task.js';
+import type { ProjectColor } from '../../projects/domain/project.js';
+import type { Activity } from '../../tasks/domain/activity.js';
+import type { ChecklistItem, TaskPriority, TaskStatus } from '../../tasks/domain/task.js';
 import type { EventEnvelope } from '../application/events.js';
 
 export interface Database {
@@ -15,9 +17,17 @@ export interface Database {
     used_at: Date | null;
     revoked_at: Date | null;
   };
+  'app.projects': {
+    id: string;
+    user_id: string;
+    name: string;
+    color: ProjectColor;
+    created_at: Date;
+  };
   'app.tasks': {
     id: string;
     user_id: string;
+    project_id: string | null;
     title: string;
     description: string;
     status: TaskStatus;
@@ -25,12 +35,22 @@ export interface Database {
     /** A calendar day, YYYY-MM-DD. */
     due_date: string | null;
     labels: string[];
+    /** Written as text, because the driver turns arrays into PostgreSQL arrays. */
+    checklist: ColumnType<ChecklistItem[], string, string>;
+    /** An exact decimal, so there is always room between two tasks. */
+    position: string;
     version: number;
     idempotency_key: string | null;
     idempotency_fingerprint: string | null;
     created_at: Date;
     updated_at: Date;
     completed_at: Date | null;
+  };
+  'app.task_activity': {
+    id: Generated<string>;
+    task_id: string;
+    occurred_at: Date;
+    details: ColumnType<Omit<Activity, 'at'>, string, never>;
   };
   'app.report_requests': { id: string; user_id: string; requested_at: Date };
   'app.outbox': {

@@ -6,12 +6,14 @@ import { DB, type Db } from '../shared/infrastructure/database.js';
 import { KyselyUnitOfWork } from '../shared/infrastructure/kysely-unit-of-work.js';
 import { CreateTask } from './application/create-task.js';
 import { DeleteTask } from './application/delete-task.js';
+import { GetActivity } from './application/get-activity.js';
 import { GetTask } from './application/get-task.js';
 import { ListTasks } from './application/list-tasks.js';
 import type { TaskRepository, TaskStores } from './application/ports.js';
 import { SummarizeTasks } from './application/summarize-tasks.js';
-import { ChangeTaskStatus, EditTask } from './application/update-task.js';
+import { ChangeTaskStatus, EditTask, PlaceTask } from './application/update-task.js';
 import { TasksController } from './http/tasks.controller.js';
+import { KyselyActivityLog } from './infrastructure/kysely-activity-log.js';
 import { KyselyTaskRepository } from './infrastructure/kysely-task.repository.js';
 
 const now: Clock = () => new Date();
@@ -33,6 +35,7 @@ const onUnitOfWork = (
     new UseCase(
       new KyselyUnitOfWork(db, (tx) => ({
         tasks: new KyselyTaskRepository(tx),
+        activity: new KyselyActivityLog(tx),
         events: new KyselyEventOutbox(tx),
       })),
       now,
@@ -42,8 +45,14 @@ const onUnitOfWork = (
 @Module({
   controllers: [TasksController],
   providers: [
-    ...[ListTasks, GetTask, SummarizeTasks, EditTask].map(onRepository),
-    ...[CreateTask, ChangeTaskStatus, DeleteTask].map(onUnitOfWork),
+    ...[ListTasks, GetTask, SummarizeTasks].map(onRepository),
+    ...[CreateTask, EditTask, ChangeTaskStatus, PlaceTask, DeleteTask].map(onUnitOfWork),
+    {
+      provide: GetActivity,
+      inject: [DB],
+      useFactory: (db: Db) =>
+        new GetActivity(new KyselyTaskRepository(db), new KyselyActivityLog(db)),
+    },
   ],
 })
 export class TasksModule {}

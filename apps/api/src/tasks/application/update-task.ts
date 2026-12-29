@@ -1,16 +1,18 @@
 import type { Clock } from '../../shared/application/clock.js';
 import type { UnitOfWork } from '../../shared/application/unit-of-work.js';
 import { AppError } from '../../shared/domain/app-error.js';
+import { activityBetween } from '../domain/activity.js';
 import {
   changeTaskStatus,
   editTask,
+  placeTask,
   type Task,
   type TaskChanges,
   type TaskStatus,
 } from '../domain/task.js';
 import { taskEvent } from '../domain/task-events.js';
 import { GetTask } from './get-task.js';
-import type { TaskRepository, TaskStores } from './ports.js';
+import type { TaskStores } from './ports.js';
 
 interface TaskRef {
   userId: string;
@@ -19,30 +21,43 @@ interface TaskRef {
   version: number;
 }
 
-/** Loads, changes and stores a task, rejecting writes based on stale data. */
+/**
+ * Loads, changes and stores a task, rejecting writes based on stale data. In the same
+ * transaction it records what happened, for the user and for the other services.
+ */
 async function modify(
-  tasks: TaskRepository,
+  { tasks, activity, events }: TaskStores,
   ref: TaskRef,
-  change: (task: Task) => Task,
+  change: (task: Task) => Task | Promise<Task>,
 ): Promise<Task> {
   const current = await new GetTask(tasks).execute(ref.userId, ref.id);
-  if (current.version !== ref.version) throw staleVersion();
-  const updated = change(current);
-  if (!(await tasks.update(updated, ref.version))) throw staleVersion();
+  if (current.version !== ref.version) throw stale();
+  const updated = await change(current);
+  if (!(await tasks.update(updated, ref.version))) throw stale();
+
+  const entry = activityBetween(current, updated);
+  if (entry) await activity.append(updated.id, entry);
+  if (current.status !== updated.status) {
+    if (updated.status === 'completed') await events.append(taskEvent('task.completed', updated));
+    else if (current.status === 'completed') {
+      await events.append(taskEvent('task.reopened', updated));
+    }
+  }
   return updated;
 }
 
-const staleVersion = () =>
-  new AppError('conflict', 'The task was modified by another request; reload it');
+const stale = () => new AppError('conflict', 'The task was modified by another request; reload it');
 
 export class EditTask {
   constructor(
-    private readonly tasks: TaskRepository,
+    private readonly unitOfWork: UnitOfWork<TaskStores>,
     private readonly now: Clock,
   ) {}
 
   execute(ref: TaskRef, changes: TaskChanges): Promise<Task> {
-    return modify(this.tasks, ref, (task) => editTask(task, changes, this.now()));
+    return this.unitOfWork.run((stores) =>
+      modify(stores, ref, (task) => editTask(task, changes, this.now())),
+    );
   }
 }
 
@@ -53,15 +68,34 @@ export class ChangeTaskStatus {
   ) {}
 
   execute(ref: TaskRef, status: TaskStatus): Promise<Task> {
-    return this.unitOfWork.run(async ({ tasks, events }) => {
-      let wasCompleted = false;
-      const updated = await modify(tasks, ref, (task) => {
-        wasCompleted = task.status === 'completed';
-        return changeTaskStatus(task, status, this.now());
-      });
-      if (status === 'completed') await events.append(taskEvent('task.completed', updated));
-      else if (wasCompleted) await events.append(taskEvent('task.reopened', updated));
-      return updated;
-    });
+    return this.unitOfWork.run((stores) =>
+      modify(stores, ref, (task) => changeTaskStatus(task, status, this.now())),
+    );
+  }
+}
+
+export interface Place {
+  status: TaskStatus;
+  /** The task that ends right above, or null to go first. */
+  afterId: string | null;
+}
+
+export class PlaceTask {
+  constructor(
+    private readonly unitOfWork: UnitOfWork<TaskStores>,
+    private readonly now: Clock,
+  ) {}
+
+  execute(ref: TaskRef, { status, afterId }: Place): Promise<Task> {
+    if (afterId === ref.id) throw new AppError('invalid', 'A task cannot go after itself');
+    return this.unitOfWork.run((stores) =>
+      modify(stores, ref, async (task) => {
+        const position = await stores.tasks.positionAfter(task, status, afterId);
+        if (position === null) {
+          throw new AppError('conflict', 'The task above is no longer there; reload the board');
+        }
+        return placeTask(task, status, position, this.now());
+      }),
+    );
   }
 }

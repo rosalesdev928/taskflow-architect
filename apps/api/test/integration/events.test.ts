@@ -9,6 +9,7 @@ import type { EventEnvelope } from '../../src/shared/application/events.js';
 import { createDb, type Db } from '../../src/shared/infrastructure/database.js';
 import { KyselyUnitOfWork } from '../../src/shared/infrastructure/kysely-unit-of-work.js';
 import { CreateTask } from '../../src/tasks/application/create-task.js';
+import { KyselyActivityLog } from '../../src/tasks/infrastructure/kysely-activity-log.js';
 import { KyselyTaskRepository } from '../../src/tasks/infrastructure/kysely-task.repository.js';
 import { type client, signUp, startApp } from './helpers.js';
 
@@ -90,6 +91,7 @@ describe('task events', () => {
     const failingOutbox = { append: () => Promise.reject(new Error('disk full')) };
     const unitOfWork = new KyselyUnitOfWork(db, (tx) => ({
       tasks: new KyselyTaskRepository(tx),
+      activity: new KyselyActivityLog(tx),
       events: failingOutbox,
     }));
     const create = new CreateTask(unitOfWork, () => new Date());

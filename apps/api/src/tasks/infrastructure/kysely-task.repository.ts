@@ -1,14 +1,16 @@
 import { type Selectable, sql } from 'kysely';
+import pg from 'pg';
 import { AppError } from '../../shared/domain/app-error.js';
 import type { Database, Db } from '../../shared/infrastructure/database.js';
 import type {
   Idempotency,
   InsertResult,
+  SummaryQuery,
   TaskQuery,
   TaskRepository,
   TaskSummary,
 } from '../application/ports.js';
-import type { Task } from '../domain/task.js';
+import type { Task, TaskStatus } from '../domain/task.js';
 
 const MAX_INSERT_ATTEMPTS = 3;
 
@@ -27,7 +29,8 @@ export class KyselyTaskRepository implements TaskRepository {
         })
         .onConflict((conflict) => conflict.columns(['user_id', 'idempotency_key']).doNothing())
         .returning('id')
-        .executeTakeFirst();
+        .executeTakeFirst()
+        .catch(rejectUnknownProject);
       if (inserted || !idempotency) return { task, created: true };
 
       const original = await this.db
@@ -54,9 +57,18 @@ export class KyselyTaskRepository implements TaskRepository {
     return row ? toTask(row) : null;
   }
 
-  async list({ userId, status, priority, search, after, limit }: TaskQuery): Promise<Task[]> {
+  async list({
+    userId,
+    status,
+    projectId,
+    priority,
+    search,
+    after,
+    limit,
+  }: TaskQuery): Promise<Task[]> {
     let query = this.db.selectFrom('app.tasks').selectAll().where('user_id', '=', userId);
     if (status) query = query.where('status', '=', status);
+    if (projectId) query = query.where('project_id', '=', projectId);
     if (priority) query = query.where('priority', '=', priority);
     if (search) {
       const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
@@ -69,17 +81,20 @@ export class KyselyTaskRepository implements TaskRepository {
       );
     }
     if (after) {
-      query = query.where(sql<boolean>`(created_at, id) < (${after.createdAt}, ${after.id}::uuid)`);
+      query = query.where(
+        sql<boolean>`(position, id) < (${after.position}::numeric, ${after.id}::uuid)`,
+      );
     }
     const rows = await query
-      .orderBy('created_at', 'desc')
+      .orderBy('position', 'desc')
       .orderBy('id', 'desc')
       .limit(limit)
       .execute();
     return rows.map(toTask);
   }
 
-  async summarize(userId: string, timeZone: string, now: Date): Promise<TaskSummary> {
+  async summarize({ userId, projectId, timeZone }: SummaryQuery, now: Date): Promise<TaskSummary> {
+    const inProject = projectId ? sql`AND project_id = ${projectId}` : sql``;
     const today = sql`(${now}::timestamptz AT TIME ZONE ${timeZone})::date`;
     const { rows } = await sql<{
       pending: number;
@@ -90,7 +105,7 @@ export class KyselyTaskRepository implements TaskRepository {
     }>`
       WITH mine AS MATERIALIZED (
         SELECT status, due_date, (completed_at AT TIME ZONE ${timeZone})::date AS completed_on
-        FROM app.tasks WHERE user_id = ${userId}
+        FROM app.tasks WHERE user_id = ${userId} ${inProject}
       ), per_day AS (
         SELECT completed_on, count(*)::int AS count FROM mine
         WHERE completed_on > ${today} - 14 GROUP BY completed_on
@@ -110,6 +125,28 @@ export class KyselyTaskRepository implements TaskRepository {
     return { byStatus, overdue, completedByDay: by_day };
   }
 
+  async positionAfter(
+    task: Task,
+    status: TaskStatus,
+    afterId: string | null,
+  ): Promise<string | null> {
+    const column = sql`user_id = ${task.userId} AND status = ${status} AND id <> ${task.id}`;
+    const { rows } = afterId
+      ? await sql<{ position: string }>`
+          SELECT trim_scale(coalesce(
+            (above.position + (
+              SELECT max(position) FROM app.tasks WHERE ${column} AND position < above.position
+            )) * 0.5,
+            above.position - 1
+          )) AS position
+          FROM app.tasks above WHERE ${column} AND id = ${afterId}
+        `.execute(this.db)
+      : await sql<{ position: string }>`
+          SELECT coalesce(max(position) + 1, 0) AS position FROM app.tasks WHERE ${column}
+        `.execute(this.db);
+    return rows[0]?.position ?? null;
+  }
+
   async update(task: Task, expectedVersion: number): Promise<boolean> {
     const { id, user_id, created_at, ...changes } = toRow(task);
     const result = await this.db
@@ -118,7 +155,8 @@ export class KyselyTaskRepository implements TaskRepository {
       .where('id', '=', id)
       .where('user_id', '=', user_id)
       .where('version', '=', expectedVersion)
-      .executeTakeFirst();
+      .executeTakeFirst()
+      .catch(rejectUnknownProject);
     return result.numUpdatedRows === 1n;
   }
 
@@ -133,6 +171,14 @@ export class KyselyTaskRepository implements TaskRepository {
   }
 }
 
+/** The database is the one that knows, even if the project is deleted at this moment. */
+function rejectUnknownProject(error: unknown): never {
+  if (error instanceof pg.DatabaseError && error.constraint === 'tasks_project_fkey') {
+    throw new AppError('invalid', 'The project does not exist');
+  }
+  throw error;
+}
+
 function toRow(task: Task) {
   return {
     id: task.id,
@@ -143,6 +189,9 @@ function toRow(task: Task) {
     priority: task.priority,
     due_date: task.dueDate,
     labels: [...task.labels],
+    checklist: JSON.stringify(task.checklist),
+    project_id: task.projectId,
+    position: task.position,
     version: task.version,
     created_at: task.createdAt,
     updated_at: task.updatedAt,
@@ -160,6 +209,10 @@ function toTask(row: Selectable<Database['app.tasks']>): Task {
     priority: row.priority,
     dueDate: row.due_date,
     labels: row.labels,
+    // jsonb does not keep the order of the keys, and the domain compares the steps as text.
+    checklist: row.checklist.map(({ text, done }) => ({ text, done })),
+    projectId: row.project_id,
+    position: row.position,
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

@@ -25,6 +25,9 @@ BODIES: dict[tuple[str, str], Json] = {
     ("post", "/api/v1/tasks"): {"title": "Private"},
     ("patch", "/api/v1/tasks/{id}"): {"version": 1, "title": "Hijacked"},
     ("patch", "/api/v1/tasks/{id}/status"): {"version": 1, "status": "completed"},
+    ("patch", "/api/v1/tasks/{id}/place"): {"version": 1, "status": "completed", "afterId": None},
+    ("post", "/api/v1/projects"): {"name": "Private"},
+    ("patch", "/api/v1/projects/{id}"): {"name": "Hijacked"},
 }
 
 PARAMETERS = [

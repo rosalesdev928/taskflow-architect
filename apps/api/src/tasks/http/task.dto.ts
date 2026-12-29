@@ -3,11 +3,13 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsISO8601,
   IsString,
   IsTimeZone,
+  IsUUID,
   Length,
   Matches,
   Max,
@@ -15,9 +17,13 @@ import {
   Min,
   MinLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { IfPresent, NoNul } from '../../shared/http/validation.js';
 import type { TaskSummary } from '../application/ports.js';
+import { type Activity, TRACKED_FIELDS, type TrackedField } from '../domain/activity.js';
 import {
+  MAX_CHECKLIST_ITEMS,
   MAX_LABELS,
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -26,15 +32,20 @@ import {
   type TaskStatus,
 } from '../domain/task.js';
 
-// Unlike @IsOptional(), an explicit null is still rejected.
-const IfPresent = () => ValidateIf((_object, value) => value !== undefined);
-
-// PostgreSQL text cannot hold NUL characters.
-const NO_NUL = /^[^\0]*$/;
-const NoNul = () => Matches(NO_NUL, { message: '$property contains invalid characters' });
-
 // PostgreSQL has no year zero.
 const DAY = /^(?!0000)\d{4}-\d{2}-\d{2}$/;
+
+export class ChecklistItemDto {
+  @ApiProperty({ minLength: 1, maxLength: 200 })
+  @IsString()
+  @Length(1, 200)
+  @NoNul()
+  text!: string;
+
+  @ApiProperty()
+  @IsBoolean()
+  done!: boolean;
+}
 
 export class CreateTaskDto {
   @ApiProperty({ minLength: 1, maxLength: 200 })
@@ -72,8 +83,21 @@ export class CreateTaskDto {
   @ArrayMaxSize(MAX_LABELS)
   @IsString({ each: true })
   @Length(1, 30, { each: true })
-  @Matches(NO_NUL, { each: true, message: '$property contains invalid characters' })
+  @NoNul({ each: true })
   labels?: string[];
+
+  @ApiPropertyOptional({ type: [ChecklistItemDto], maxItems: MAX_CHECKLIST_ITEMS })
+  @IfPresent()
+  @IsArray()
+  @ArrayMaxSize(MAX_CHECKLIST_ITEMS)
+  @ValidateNested({ each: true })
+  @Type(() => ChecklistItemDto)
+  checklist?: ChecklistItemDto[];
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsUUID()
+  projectId?: string | null;
 }
 
 class VersionedDto {
@@ -124,8 +148,21 @@ export class EditTaskDto extends VersionedDto {
   @ArrayMaxSize(MAX_LABELS)
   @IsString({ each: true })
   @Length(1, 30, { each: true })
-  @Matches(NO_NUL, { each: true, message: '$property contains invalid characters' })
+  @NoNul({ each: true })
   labels?: string[];
+
+  @ApiPropertyOptional({ type: [ChecklistItemDto], maxItems: MAX_CHECKLIST_ITEMS })
+  @IfPresent()
+  @IsArray()
+  @ArrayMaxSize(MAX_CHECKLIST_ITEMS)
+  @ValidateNested({ each: true })
+  @Type(() => ChecklistItemDto)
+  checklist?: ChecklistItemDto[];
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsUUID()
+  projectId?: string | null;
 }
 
 export class ChangeStatusDto extends VersionedDto {
@@ -134,7 +171,24 @@ export class ChangeStatusDto extends VersionedDto {
   status!: TaskStatus;
 }
 
+export class PlaceTaskDto extends ChangeStatusDto {
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The task of that column that ends right above, or null to go first',
+  })
+  @ValidateIf((_object, value) => value !== null)
+  @IsUUID()
+  afterId!: string | null;
+}
+
 export class ListTasksDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IfPresent()
+  @IsUUID()
+  projectId?: string;
+
   @ApiPropertyOptional({ enum: TASK_STATUSES })
   @IfPresent()
   @IsIn(TASK_STATUSES)
@@ -162,14 +216,19 @@ export class ListTasksDto {
   @Max(100)
   limit = 20;
 
-  @ApiPropertyOptional({ maxLength: 200, description: 'nextCursor of the previous page' })
+  @ApiPropertyOptional({ maxLength: 1000, description: 'nextCursor of the previous page' })
   @IfPresent()
   @IsString()
-  @MaxLength(200)
+  @MaxLength(1000)
   cursor?: string;
 }
 
 export class SummaryQueryDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IfPresent()
+  @IsUUID()
+  projectId?: string;
+
   @ApiPropertyOptional({
     type: String,
     default: 'UTC',
@@ -204,6 +263,12 @@ export class TaskResponse {
   @ApiProperty({ type: [String] })
   labels!: string[];
 
+  @ApiProperty({ type: [ChecklistItemDto] })
+  checklist!: ChecklistItemDto[];
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  projectId!: string | null;
+
   @ApiProperty({ type: 'integer' })
   version!: number;
 
@@ -225,6 +290,8 @@ export class TaskResponse {
       priority: task.priority,
       dueDate: task.dueDate,
       labels: [...task.labels],
+      checklist: [...task.checklist],
+      projectId: task.projectId,
       version: task.version,
       createdAt: task.createdAt.toISOString(),
       updatedAt: task.updatedAt.toISOString(),
@@ -269,4 +336,34 @@ export class TaskSummaryResponse implements TaskSummary {
 
   @ApiProperty({ type: [DayCount], description: 'The last 14 days, oldest first' })
   completedByDay!: DayCount[];
+}
+
+export class ActivityResponse {
+  @ApiProperty({ enum: ['created', 'edited', 'status_changed'] })
+  type!: Activity['type'];
+
+  @ApiProperty({ format: 'date-time' })
+  at!: string;
+
+  @ApiPropertyOptional({
+    type: 'array',
+    items: { type: 'string', enum: [...TRACKED_FIELDS] },
+    description: 'Only when it was edited',
+  })
+  fields?: TrackedField[];
+
+  @ApiPropertyOptional({ enum: TASK_STATUSES, description: 'Only when the status changed' })
+  from?: TaskStatus;
+
+  @ApiPropertyOptional({ enum: TASK_STATUSES, description: 'Only when the status changed' })
+  to?: TaskStatus;
+
+  static from({ at, ...details }: Activity): ActivityResponse {
+    return { ...details, at: at.toISOString() };
+  }
+}
+
+export class ActivityListResponse {
+  @ApiProperty({ type: [ActivityResponse], description: 'The last 50, newest first' })
+  items!: ActivityResponse[];
 }
