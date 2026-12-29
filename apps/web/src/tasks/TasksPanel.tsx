@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import type { TaskStatus } from '../api';
+import type { Task, TaskStatus } from '../api';
 import { CreateTask } from './CreateTask';
+import { EditDialog } from './EditDialog';
 import { TaskList } from './TaskList';
 
 const COLUMNS: { status: TaskStatus; label: string; empty: string }[] = [
@@ -28,11 +29,13 @@ export function TasksPanel() {
   const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) ?? 'board');
   const [filter, setFilter] = useState<TaskStatus | null>(null);
   const [message, setMessage] = useState('');
+  const [editing, setEditing] = useState<Task | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const isList = view === 'list';
 
   const shared = {
     announce: setMessage,
+    onEdit: setEditing,
     // The task may still be on screen, in another column.
     focusFallback: (taskId: string) =>
       (document.getElementById(`task-${taskId}`) ?? heading.current)?.focus(),
@@ -54,6 +57,9 @@ export function TasksPanel() {
           <h2 id="tasks-title" ref={heading} tabIndex={-1}>
             Tus tareas
           </h2>
+          <p className="message" role="status">
+            {message}
+          </p>
           {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls. */}
           <div className="segmented" role="group" aria-label="Vista">
             {VIEWS.map(({ id, label }) => (
@@ -72,9 +78,6 @@ export function TasksPanel() {
             ))}
           </div>
         </div>
-        <p className="message" role="status">
-          {message}
-        </p>
         {isList ? (
           <>
             {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls. */}
@@ -112,6 +115,14 @@ export function TasksPanel() {
           </div>
         )}
       </section>
+      {editing && (
+        <EditDialog
+          task={editing}
+          announce={setMessage}
+          onClose={() => setEditing(null)}
+          focusTask={shared.focusFallback}
+        />
+      )}
     </>
   );
 }

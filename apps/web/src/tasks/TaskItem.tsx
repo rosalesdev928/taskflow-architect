@@ -4,7 +4,6 @@ import { changeTaskStatus, deleteTask, type Task, type TaskStatus } from '../api
 import { describeError, formatDateTime } from '../format';
 import { hasStatus } from '../http';
 import { ErrorNotice } from '../ui';
-import { EditTask } from './EditTask';
 import { useTaskCache } from './useTaskCache';
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
@@ -31,26 +30,18 @@ interface TaskItemProps {
   /** The column already tells the status. */
   inColumn: boolean;
   announce: (message: string) => void;
+  onEdit: (task: Task) => void;
   /** Receives the focus if the item disappears while it has it. */
   focusFallback: (taskId: string) => void;
 }
 
-export function TaskItem({ task, inColumn, announce, focusFallback }: TaskItemProps) {
+export function TaskItem({ task, inColumn, announce, onEdit, focusFallback }: TaskItemProps) {
   const cache = useTaskCache();
   const Title = inColumn ? 'h4' : 'h3';
-  const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
+  const [mode, setMode] = useState<'view' | 'delete'>('view');
   const item = useRef<HTMLLIElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const cancelDelete = useRef<HTMLButtonElement>(null);
-
-  async function handleFailure(error: unknown): Promise<Task | null> {
-    if (hasStatus(error, 409)) return cache.reload(task.id).catch(handleFailure);
-    if (hasStatus(error, 404)) {
-      announce(`«${task.title}» ya no existe.`);
-      void cache.refresh();
-    }
-    return null;
-  }
 
   const change = useMutation({
     mutationFn: (status: TaskStatus) => changeTaskStatus(task, status),
@@ -60,7 +51,11 @@ export function TaskItem({ task, inColumn, announce, focusFallback }: TaskItemPr
       title.current?.focus();
       void cache.refresh();
     },
-    onError: handleFailure,
+    onError: async (error) => {
+      const current = await cache.recover(error, task, announce);
+      // Its notice disappears with this card if the task is now in another column.
+      if (current && inColumn) announce(`Actualizamos «${task.title}»: cambió desde otro lugar.`);
+    },
   });
 
   const remove = useMutation({
@@ -69,7 +64,7 @@ export function TaskItem({ task, inColumn, announce, focusFallback }: TaskItemPr
       announce(`Eliminaste «${task.title}».`);
       return cache.refresh();
     },
-    onError: handleFailure,
+    onError: (error) => cache.recover(error, task, announce),
   });
 
   // The control that had the focus is gone after each change of mode.
@@ -78,7 +73,6 @@ export function TaskItem({ task, inColumn, announce, focusFallback }: TaskItemPr
     if (shownMode.current === mode) return;
     shownMode.current = mode;
     if (mode === 'view') title.current?.focus();
-    if (mode === 'edit') item.current?.querySelector('input')?.focus();
     if (mode === 'delete') cancelDelete.current?.focus();
   }, [mode]);
 
@@ -98,22 +92,6 @@ export function TaskItem({ task, inColumn, announce, focusFallback }: TaskItemPr
     remove.reset();
   }
 
-  if (mode === 'edit') {
-    return (
-      <li className="task" ref={item}>
-        <EditTask
-          task={task}
-          onCancel={backToView}
-          onFailure={handleFailure}
-          onSaved={() => {
-            announce('Guardamos los cambios.');
-            backToView();
-          }}
-        />
-      </li>
-    );
-  }
-
   return (
     <li className="task" ref={item}>
       <div className="task-heading">
@@ -126,11 +104,15 @@ export function TaskItem({ task, inColumn, announce, focusFallback }: TaskItemPr
       </div>
       {task.description && <p className="description">{task.description}</p>}
       <p className="meta">
-        Creada: <time dateTime={task.createdAt}>{formatDateTime(task.createdAt)}</time>
+        {!(inColumn && task.completedAt) && (
+          <>
+            Creada: <time dateTime={task.createdAt}>{formatDateTime(task.createdAt)}</time>
+          </>
+        )}
+        {!inColumn && task.completedAt && ' · '}
         {task.completedAt && (
           <>
-            {' · '}Completada:{' '}
-            <time dateTime={task.completedAt}>{formatDateTime(task.completedAt)}</time>
+            Completada: <time dateTime={task.completedAt}>{formatDateTime(task.completedAt)}</time>
           </>
         )}
       </p>
@@ -173,12 +155,14 @@ export function TaskItem({ task, inColumn, announce, focusFallback }: TaskItemPr
               {label}
             </button>
           ))}
-          <button type="button" className="quiet" onClick={() => setMode('edit')}>
-            Editar
-          </button>
-          <button type="button" className="quiet" onClick={() => setMode('delete')}>
-            Eliminar
-          </button>
+          <div className="secondary">
+            <button type="button" className="quiet" onClick={() => onEdit(task)}>
+              Editar
+            </button>
+            <button type="button" className="quiet" onClick={() => setMode('delete')}>
+              Eliminar
+            </button>
+          </div>
         </div>
       )}
     </li>

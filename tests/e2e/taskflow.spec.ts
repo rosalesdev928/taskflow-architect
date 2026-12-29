@@ -97,7 +97,7 @@ test('an edit made on an old version is not saved silently', async ({ page, cont
   await task(otherTab, 'Original').getByRole('button', { name: 'Empezar' }).click();
   await expect(column(otherTab, 'En progreso').getByText('Original')).toBeVisible();
 
-  const form = page.getByRole('listitem').filter({ hasText: 'Guardar cambios' });
+  const form = page.getByRole('dialog', { name: 'Editar tarea' });
   await form.getByLabel('Título').fill('Editada');
   await form.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(form.getByText('Esta tarea cambió desde otro lugar')).toBeVisible();

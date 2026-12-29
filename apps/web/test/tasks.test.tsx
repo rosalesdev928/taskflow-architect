@@ -263,6 +263,23 @@ describe('board', () => {
     await waitFor(() => expect(document.activeElement).toBe(moved));
   });
 
+  test('keeps the draft when the task was moved to another column', async () => {
+    await openApp();
+    await column('Pendientes').findByText('Preparar informe');
+    await click('Editar');
+    const title = screen.getByDisplayValue('Preparar informe');
+    await userEvent.type(title, ' anual');
+    current = { ...current, status: 'in_progress', version: 2 };
+    api.on('GET /tasks/task-1', () => json(current));
+    api.on('PATCH /tasks/task-1', () => problem(409));
+
+    await click('Guardar cambios');
+
+    await column('En progreso').findByText('Preparar informe');
+    await screen.findByText(/Esta tarea cambió desde otro lugar/);
+    screen.getByDisplayValue('Preparar informe anual');
+  });
+
   test('remembers the chosen view', async () => {
     await openApp();
     await column('Pendientes').findByText('Preparar informe');

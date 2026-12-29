@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { listTasks, type TaskStatus } from '../api';
+import { listTasks, type Task, type TaskStatus } from '../api';
 import { describeError } from '../format';
 import { ErrorNotice } from '../ui';
 import { TaskItem } from './TaskItem';
@@ -12,10 +12,11 @@ interface TaskListProps {
   /** Gives the list a title and a count, as a column of the board. */
   column?: string;
   announce: (message: string) => void;
+  onEdit: (task: Task) => void;
   focusFallback: (taskId: string) => void;
 }
 
-export function TaskList({ status, empty, column, announce, focusFallback }: TaskListProps) {
+export function TaskList({ status, empty, column, ...actions }: TaskListProps) {
   const list = useInfiniteQuery({
     queryKey: [TASKS_KEY, status],
     queryFn: ({ pageParam, signal }) => listTasks(status, pageParam, signal),
@@ -56,13 +57,7 @@ export function TaskList({ status, empty, column, announce, focusFallback }: Tas
       {tasks.length > 0 && (
         <ul className="task-list">
           {tasks.map((task) => (
-            <TaskItem
-              key={task.id}
-              task={task}
-              inColumn={column !== undefined}
-              announce={announce}
-              focusFallback={focusFallback}
-            />
+            <TaskItem key={task.id} task={task} inColumn={column !== undefined} {...actions} />
           ))}
         </ul>
       )}

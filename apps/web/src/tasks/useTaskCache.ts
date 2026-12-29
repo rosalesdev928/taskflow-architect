@@ -1,5 +1,6 @@
 import { type InfiniteData, useQueryClient } from '@tanstack/react-query';
 import { getTask, type Task, type TaskPage, type TaskStatus } from '../api';
+import { hasStatus } from '../http';
 
 export const TASKS_KEY = 'tasks';
 
@@ -33,7 +34,23 @@ export function useTaskCache() {
     return task;
   };
 
-  return { refresh, replace, reload };
+  /** Returns the current task after a conflict, or null if there is none to show. */
+  const recover = async (
+    error: unknown,
+    task: Task,
+    announce: (message: string) => void,
+  ): Promise<Task | null> => {
+    if (hasStatus(error, 409)) {
+      return reload(task.id).catch((failure) => recover(failure, task, announce));
+    }
+    if (hasStatus(error, 404)) {
+      announce(`«${task.title}» ya no existe.`);
+      void refresh();
+    }
+    return null;
+  };
+
+  return { refresh, replace, recover };
 }
 
 const newestFirst = (tasks: Task[]): Task[] =>

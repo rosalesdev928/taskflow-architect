@@ -318,6 +318,7 @@ textarea {
   display: grid;
   grid-template-rows: auto 1fr;
   min-height: 100vh;
+  background: var(--column);
 }
 
 /* Dark in both themes. */
@@ -479,6 +480,11 @@ textarea {
   font-size: 1.5rem;
 }
 
+.tasks-heading .message {
+  flex: 1 0 100%;
+  order: 1;
+}
+
 .board {
   display: grid;
   align-items: start;
@@ -486,6 +492,11 @@ textarea {
 }
 
 @container (min-width: 42rem) {
+  .tasks-heading .message {
+    flex: 1;
+    order: 0;
+  }
+
   .board {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -546,6 +557,10 @@ textarea {
   min-height: 2.25rem;
   padding-block: 0.25rem;
   font-size: 0.9375rem;
+}
+
+.task .secondary {
+  display: flex;
 }
 
 .column .task {
@@ -656,4 +671,23 @@ progress::-moz-progress-bar {
 
 .metrics .wide dd {
   font-size: 1.125rem;
+}
+
+/* Dialog */
+
+dialog {
+  width: min(100% - 2rem, 34rem);
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(2 6 12 / 0.65);
+}
+
+dialog > .task-form {
+  margin-top: 1rem;
 }

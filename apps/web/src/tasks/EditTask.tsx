@@ -11,11 +11,10 @@ interface EditTaskProps {
   task: Task;
   onSaved: () => void;
   onCancel: () => void;
-  /** Returns the current task after a conflict, or null if it could not be loaded. */
-  onFailure: (error: unknown) => Promise<Task | null>;
+  announce: (message: string) => void;
 }
 
-export function EditTask({ task, onSaved, onCancel, onFailure }: EditTaskProps) {
+export function EditTask({ task, onSaved, onCancel, announce }: EditTaskProps) {
   const cache = useTaskCache();
   // The version the user started from. The list may refresh meanwhile, and saving
   // with that newer version would silently overwrite a change the user never saw.
@@ -29,7 +28,7 @@ export function EditTask({ task, onSaved, onCancel, onFailure }: EditTaskProps) 
       onSaved();
       void cache.refresh();
     },
-    onError: async (error) => setCurrent(await onFailure(error)),
+    onError: async (error) => setCurrent(await cache.recover(error, opened, announce)),
   });
 
   return (
