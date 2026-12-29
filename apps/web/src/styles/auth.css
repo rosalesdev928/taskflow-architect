@@ -71,7 +71,7 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--gap);
-    height: 11rem;
+    height: 7rem;
     color: var(--text);
     font-size: 0.75rem;
   }

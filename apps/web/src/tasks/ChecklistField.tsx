@@ -45,8 +45,9 @@ export function ChecklistField({ steps, onChange }: ChecklistFieldProps) {
             {steps.map((step, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: two steps can be equal, and none has state.
               <li key={index}>
-                <label>
+                <label className="step">
                   <input
+                    className="step-check"
                     type="checkbox"
                     checked={step.done}
                     onChange={() =>

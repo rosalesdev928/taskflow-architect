@@ -25,10 +25,6 @@
   text-decoration: none;
 }
 
-.sidebar nav a:is(:hover, [aria-current]) {
-  color: var(--text);
-}
-
 /* On a phone, the sections are a bar at the bottom and the projects a strip at the top. */
 .sections {
   position: fixed;
@@ -49,10 +45,6 @@
   font-size: 0.75rem;
 }
 
-.sidebar .sections a[aria-current] {
-  color: var(--link);
-}
-
 .projects {
   display: flex;
   flex: 1 0 100%;
@@ -70,6 +62,14 @@
 
 .sidebar .projects a[aria-current] {
   background: var(--soft);
+}
+
+.sidebar nav a:is(:hover, [aria-current]) {
+  color: var(--text);
+}
+
+.sidebar nav.sections a[aria-current] {
+  color: var(--link);
 }
 
 .projects a span {
@@ -221,7 +221,7 @@
     background: var(--soft);
   }
 
-  .sidebar .sections a[aria-current] {
+  .sidebar nav.sections a[aria-current] {
     background: var(--soft);
     color: var(--text);
   }
@@ -250,6 +250,14 @@
     gap: 0.5rem;
     margin-top: auto;
     padding-left: 0.25rem;
+  }
+
+  .account .theme-switch {
+    flex: 1 0 100%;
+  }
+
+  .account .theme-switch button {
+    flex: 1;
   }
 
   .user {

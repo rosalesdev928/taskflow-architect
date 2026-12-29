@@ -483,7 +483,7 @@ button.delete {
   outline-offset: 1px;
 }
 
-.colors input {
+.color-choice {
   position: absolute;
   inset: 0;
   min-height: 0;
@@ -508,7 +508,7 @@ button.delete {
   gap: 0.5rem;
 }
 
-.steps label {
+.step {
   display: flex;
   align-items: start;
   gap: 0.5rem;
@@ -517,7 +517,7 @@ button.delete {
   cursor: pointer;
 }
 
-.steps input {
+.step-check {
   flex: none;
   width: 1rem;
   height: 1rem;
@@ -526,7 +526,7 @@ button.delete {
   accent-color: var(--accent);
 }
 
-.steps :checked + span {
+.step-check:checked + span {
   color: var(--muted);
   text-decoration: line-through;
 }

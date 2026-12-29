@@ -67,6 +67,7 @@ export function ProjectDialog({ project, onClose, onSaved, onDeleted }: ProjectD
           {PROJECT_COLORS.map(({ id, label }) => (
             <label key={id} title={label}>
               <input
+                className="color-choice"
                 type="radio"
                 name="color"
                 value={id}
