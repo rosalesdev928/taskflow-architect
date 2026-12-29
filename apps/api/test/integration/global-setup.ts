@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { GenericContainer, Wait } from 'testcontainers';
 import type { TestProject } from 'vitest/node';
-import type { AppConfig } from '../../src/config.js';
+import type { AppConfig, RelayConfig } from '../../src/config.js';
 import { createDb } from '../../src/shared/infrastructure/database.js';
 import { migrate } from '../../src/shared/infrastructure/migrations.js';
 
@@ -9,6 +9,7 @@ declare module 'vitest' {
   export interface ProvidedContext {
     db: AppConfig['db'];
     redis: AppConfig['redis'];
+    rabbitmq: RelayConfig['rabbitmq'] & { containerId: string };
   }
 }
 
@@ -18,7 +19,7 @@ const initRoles = fileURLToPath(
 );
 
 export default async function setup(project: TestProject) {
-  const [postgres, redis] = await Promise.all([
+  const [postgres, redis, rabbitmq] = await Promise.all([
     new GenericContainer('postgres:18.7-alpine')
       .withEnvironment({
         POSTGRES_DB: 'taskflow',
@@ -36,6 +37,11 @@ export default async function setup(project: TestProject) {
     new GenericContainer('redis:8.12.2-alpine')
       .withCommand(['redis-server', '--requirepass', PASSWORD])
       .withExposedPorts(6379)
+      .start(),
+    new GenericContainer('rabbitmq:4.4.2-management-alpine')
+      .withEnvironment({ RABBITMQ_DEFAULT_USER: 'taskflow', RABBITMQ_DEFAULT_PASS: PASSWORD })
+      .withExposedPorts(5672)
+      .withWaitStrategy(Wait.forLogMessage(/Server startup complete/))
       .start(),
   ]);
 
@@ -56,5 +62,12 @@ export default async function setup(project: TestProject) {
     port: redis.getMappedPort(6379),
     password: PASSWORD,
   });
-  return () => Promise.all([postgres.stop(), redis.stop()]).then(() => undefined);
+  project.provide('rabbitmq', {
+    host: rabbitmq.getHost(),
+    port: rabbitmq.getMappedPort(5672),
+    user: 'taskflow',
+    password: PASSWORD,
+    containerId: rabbitmq.getId(),
+  });
+  return () => Promise.all([postgres.stop(), redis.stop(), rabbitmq.stop()]).then(() => undefined);
 }

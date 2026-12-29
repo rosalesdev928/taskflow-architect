@@ -20,6 +20,13 @@ export interface AppConfig {
   };
 }
 
+export interface RelayConfig {
+  logLevel: string;
+  db: AppConfig['db'];
+  rabbitmq: { host: string; port: number; user: string; password: string };
+  pollMs: number;
+}
+
 export const CONFIG = Symbol('AppConfig');
 
 type Env = Record<string, string | undefined>;
@@ -57,6 +64,20 @@ export function loadConfig(env: Env): AppConfig {
       account: integer(env, 'RATE_LIMIT_ACCOUNT', 20),
       accountWindowSeconds: integer(env, 'RATE_LIMIT_ACCOUNT_WINDOW_SECONDS', 15 * 60),
     },
+  };
+}
+
+export function loadRelayConfig(env: Env): RelayConfig {
+  return {
+    logLevel: env.LOG_LEVEL || 'info',
+    db: loadDbConfig(env, 'taskflow_api', 'DB_API_PASSWORD'),
+    rabbitmq: {
+      host: env.RABBITMQ_HOST || 'localhost',
+      port: integer(env, 'RABBITMQ_PORT', 5672),
+      user: required(env, 'RABBITMQ_USER'),
+      password: required(env, 'RABBITMQ_PASSWORD'),
+    },
+    pollMs: integer(env, 'OUTBOX_POLL_MS', 500),
   };
 }
 
