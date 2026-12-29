@@ -29,6 +29,7 @@ class Config:
     broker: Broker
     contracts_dir: Path
     log_level: str
+    heartbeat_file: Path | None
 
 
 def load_config(env: Mapping[str, str] = os.environ) -> Config:
@@ -53,4 +54,5 @@ def load_config(env: Mapping[str, str] = os.environ) -> Config:
         ),
         contracts_dir=Path(env.get("CONTRACTS_DIR") or REPO_CONTRACTS),
         log_level=(env.get("LOG_LEVEL") or "info").upper(),
+        heartbeat_file=Path(env["HEARTBEAT_FILE"]) if env.get("HEARTBEAT_FILE") else None,
     )

@@ -18,7 +18,13 @@ def main() -> None:
 
     store = PostgresStore(config.database)
     topology = load_topology(config.contracts_dir)
-    Consumer(connection_parameters(config.broker), topology, store, stop).run()
+    Consumer(
+        connection_parameters(config.broker),
+        topology,
+        store,
+        stop,
+        heartbeat_file=config.heartbeat_file,
+    ).run()
     store.close()
     logging.getLogger(__name__).info("worker stopped")
 

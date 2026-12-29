@@ -11,6 +11,8 @@ export interface RelayOptions {
   publisher: EventPublisher;
   pollMs: number;
   signal: AbortSignal;
+  /** Called on every pass, to show that the loop is alive. */
+  onPass: () => void;
   onPublished: (count: number) => void;
   onError: (error: unknown, retryInMs: number) => void;
 }
@@ -21,6 +23,7 @@ export async function runRelay(options: RelayOptions): Promise<void> {
   let failures = 0;
   let nextCleanup = 0;
   while (!signal.aborted) {
+    options.onPass();
     let waitMs = pollMs;
     try {
       const count = await queue.drain(BATCH_SIZE, (events) => publisher.publish(events));

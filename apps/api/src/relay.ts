@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { pino } from 'pino';
 import { loadRelayConfig } from './config.js';
 import { runRelay } from './outbox/application/run-relay.js';
@@ -18,6 +19,7 @@ await runRelay({
   publisher,
   pollMs: config.pollMs,
   signal: stop.signal,
+  onPass: () => config.heartbeatFile && writeFileSync(config.heartbeatFile, ''),
   onPublished: (count) => logger.info({ count }, 'events published'),
   onError: (err, retryInMs) => logger.warn({ err, retryInMs }, 'events kept in the outbox'),
 });

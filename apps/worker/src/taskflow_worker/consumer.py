@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable
+from pathlib import Path
 from queue import Empty, SimpleQueue
 from threading import Event as Flag
 from typing import NamedTuple
@@ -47,16 +48,19 @@ class Consumer:
         store: Store,
         stop: Flag,
         handler: Callable[[Event, Store], None] = handle,
+        heartbeat_file: Path | None = None,
     ) -> None:
         self._parameters = parameters
         self._topology = topology
         self._store = store
         self._stop = stop
         self._handler = handler
+        self._heartbeat_file = heartbeat_file
         self._delay = 1.0
 
     def run(self) -> None:
         while not self._stop.is_set():
+            self._beat()
             try:
                 self._consume()
             except Stopping:
@@ -68,6 +72,11 @@ class Consumer:
                 )
                 self._stop.wait(self._delay)
                 self._delay = min(self._delay * 2, MAX_DELAY_SECONDS)
+
+    def _beat(self) -> None:
+        """Shows that the loop is alive; container health checks watch the file's age."""
+        if self._heartbeat_file is not None:
+            self._heartbeat_file.touch()
 
     def _consume(self) -> None:
         # Heartbeats run on the connection's own thread, so slow work never cuts it.
@@ -90,6 +99,7 @@ class Consumer:
             logger.info("waiting for events")
             # On return, closing the connection gives unsettled messages back to the queue.
             while not self._stop.is_set():
+                self._beat()
                 if cancelled.is_set() or not channel.is_open:
                     raise AMQPConnectionError("the consumer was cut off")
                 try:
@@ -144,6 +154,7 @@ class Consumer:
     def _when_available(self, work: Callable[[], None]) -> None:
         delay = 0.5
         while True:
+            self._beat()
             try:
                 return work()
             except StoreUnavailable as error:

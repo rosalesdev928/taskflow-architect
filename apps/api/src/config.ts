@@ -25,6 +25,8 @@ export interface RelayConfig {
   db: AppConfig['db'];
   rabbitmq: { host: string; port: number; user: string; password: string };
   pollMs: number;
+  /** Touched while the relay is alive; container health checks watch its age. */
+  heartbeatFile: string | undefined;
 }
 
 export const CONFIG = Symbol('AppConfig');
@@ -78,6 +80,7 @@ export function loadRelayConfig(env: Env): RelayConfig {
       password: required(env, 'RABBITMQ_PASSWORD'),
     },
     pollMs: integer(env, 'OUTBOX_POLL_MS', 500),
+    heartbeatFile: env.HEARTBEAT_FILE,
   };
 }
 
