@@ -6,7 +6,7 @@ export interface ReportRequest {
   requestedAt: Date;
 }
 
-export interface ReportMetrics {
+interface ReportMetrics {
   pending: number;
   completed: number;
   /** Null when no task has been completed. */

@@ -24,11 +24,15 @@ FROM (
 ) t
 JOIN owners ON owners.n = t.owner;
 
+-- What the worker would have built from the events of those tasks.
+INSERT INTO analytics.task_facts (task_id, user_id, version, created_at, completed_at)
+SELECT id, user_id, version, created_at, completed_at FROM app.tasks;
+
 INSERT INTO app.refresh_sessions (id, user_id, family_id, token_hash, expires_at, used_at)
 SELECT gen_random_uuid(), owners.id, gen_random_uuid(), md5(owners.n || '-' || s),
        now() + s * interval '1 hour', now()
 FROM owners, generate_series(1, 100) s;
 
-VACUUM ANALYZE app.users, app.tasks, app.refresh_sessions;
+VACUUM ANALYZE app.users, app.tasks, app.refresh_sessions, analytics.task_facts;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 SELECT pg_stat_statements_reset(), pg_stat_reset();

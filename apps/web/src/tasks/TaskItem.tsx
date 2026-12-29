@@ -7,7 +7,7 @@ import { ErrorNotice } from '../ui';
 import { EditTask } from './EditTask';
 import { useTaskCache } from './useTaskCache';
 
-export const STATUS_LABELS: Record<TaskStatus, string> = {
+const STATUS_LABELS: Record<TaskStatus, string> = {
   pending: 'Pendiente',
   in_progress: 'En progreso',
   completed: 'Completada',

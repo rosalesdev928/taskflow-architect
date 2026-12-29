@@ -1,11 +1,14 @@
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 import { b64encode } from 'k6/encoding';
 import http from 'k6/http';
+import { Trend } from 'k6/metrics';
 
 const BASE = `${__ENV.BASE_URL}/api/v1`;
 const RATE = Number(__ENV.RATE || 100);
 const DURATION = __ENV.DURATION || '30s';
 const USERS = 50;
+// From asking for a report to reading its result: API, outbox, relay, broker and worker.
+const reportTime = new Trend('report_time', true);
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
 // Arrival rates stay fixed when the API slows down, so queueing shows up in the results.
@@ -24,6 +27,7 @@ export const options = {
     read: scenario('read', RATE * 0.8, 200),
     write: scenario('write', RATE * 0.2, 100),
     // Password hashing is slow on purpose, so logins get their own small rate.
+    report: scenario('report', RATE * 0.05, 50),
     session: scenario('session', RATE * 0.02, 20),
   },
   thresholds: {
@@ -32,6 +36,7 @@ export const options = {
     'http_req_duration{kind:read}': ['p(95)<100', 'p(99)<250'],
     'http_req_duration{kind:write}': ['p(95)<150', 'p(99)<300'],
     'http_req_duration{kind:session}': ['p(95)<500'],
+    report_time: ['p(95)<3000'],
   },
   summaryTrendStats: ['avg', 'med', 'p(95)', 'p(99)', 'max'],
 };
@@ -99,6 +104,29 @@ export function write(tokens) {
   send('PATCH', path, 200, 'edit', { version: 1, title: 'Edited' });
   send('PATCH', `${path}/status`, 200, 'change status', { version: 2, status: 'completed' });
   send('DELETE', path, 204, 'delete');
+}
+
+export function report(tokens) {
+  const token = pick(tokens);
+  const started = Date.now();
+  const { id } = call('POST', '/reports', {
+    token,
+    status: 202,
+    name: 'report',
+    kind: 'write',
+  }).json();
+  let status = 'pending';
+  while (status === 'pending' && Date.now() - started < 10_000) {
+    sleep(0.2);
+    status = call('GET', `/reports/${id}`, {
+      token,
+      status: 200,
+      name: 'report result',
+      kind: 'read',
+    }).json('status');
+  }
+  check(status, { 'report is completed': (value) => value === 'completed' });
+  reportTime.add(Date.now() - started);
 }
 
 export function session() {

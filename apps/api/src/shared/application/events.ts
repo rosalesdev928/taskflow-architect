@@ -1,5 +1,5 @@
 /** Mirrors contracts/events.v1.schema.json. */
-export interface TaskSnapshot {
+interface TaskSnapshot {
   taskId: string;
   userId: string;
   version: number;

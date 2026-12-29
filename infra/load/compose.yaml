@@ -1,4 +1,7 @@
-# Only for load tests: records the statements the API really runs.
+# Only for load tests: records the statements that really run, and skips Nginx,
+# which limits the connections of one address and here one machine plays every user.
 services:
   postgres:
     command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+  api:
+    ports: ["127.0.0.1:${API_PORT}:3001"]
