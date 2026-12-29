@@ -66,6 +66,21 @@ describe('register and login', () => {
   });
 });
 
+it('rejects a login form sent by another site', async () => {
+  const { credentials } = await signUp(app);
+  const login = await app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/login',
+    headers: {
+      origin: 'http://evil.test',
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    payload: new URLSearchParams(credentials).toString(),
+  });
+  expect(login.statusCode).toBe(403);
+  expect(login.headers).not.toHaveProperty('set-cookie');
+});
+
 describe('refresh', () => {
   it('rotates the token and returns a working access token', async () => {
     const { refreshToken } = await signUp(app);
@@ -121,4 +136,26 @@ it('logout ends the session', async () => {
   expect(logout.status).toBe(204);
   expect(logout.cookies[0]?.value).toBe('');
   expect((await refresh(refreshToken)).status).toBe(401);
+});
+
+describe('a revocation that races with a rotation', () => {
+  const ROUNDS = 20;
+  const logout = (token: string) =>
+    client(app)('POST', '/auth/logout', undefined, { cookie: `refresh_token=${token}` });
+
+  it.each([
+    ['logout', logout],
+    ['reuse of an old token', refresh],
+  ])('%s leaves no live token', async (name, revoke) => {
+    for (let round = 0; round < ROUNDS; round++) {
+      const { refreshToken: old } = await signUp(app);
+      const current = (await refresh(old)).cookies[0]?.value ?? '';
+      const [rotated] = await Promise.all([
+        refresh(current),
+        revoke(name === 'logout' ? current : old),
+      ]);
+      const latest = rotated.cookies[0]?.value ?? current;
+      expect((await refresh(latest)).status).toBe(401);
+    }
+  });
 });

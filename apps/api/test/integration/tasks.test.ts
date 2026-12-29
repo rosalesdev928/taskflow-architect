@@ -122,17 +122,24 @@ describe('listing', () => {
 });
 
 describe('invalid requests', () => {
+  const farCursor = Buffer.from(`-271821-04-20T00:00:00.000Z|${randomUUID()}`).toString(
+    'base64url',
+  );
+
   it.each([
     ['POST', '/tasks', {}],
     ['POST', '/tasks', { title: '   ' }],
     ['POST', '/tasks', { title: 'x'.repeat(201) }],
     ['POST', '/tasks', { title: 'ok', description: null }],
+    ['POST', '/tasks', { title: 'a\0b' }],
+    ['POST', '/tasks', { title: 'ok', description: 'a\0b' }],
     ['POST', '/tasks', { title: 'ok', status: 'completed' }],
     ['GET', '/tasks?limit=0', undefined],
     ['GET', '/tasks?limit=101', undefined],
     ['GET', '/tasks?limit=abc', undefined],
     ['GET', '/tasks?status=archived', undefined],
     ['GET', '/tasks?cursor=broken', undefined],
+    ['GET', `/tasks?cursor=${farCursor}`, undefined],
     ['GET', '/tasks/not-a-uuid', undefined],
     ['PATCH', `/tasks/${randomUUID()}`, { title: 'no version' }],
     ['PATCH', `/tasks/${randomUUID()}/status`, { version: 1, status: 'archived' }],

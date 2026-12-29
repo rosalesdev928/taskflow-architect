@@ -25,7 +25,13 @@ const statuses = async (responses: ReturnType<typeof attempt>[]) =>
   (await Promise.all(responses)).map((response) => response.statusCode).sort();
 
 describe('rate limiting', () => {
-  const rateLimit = { windowSeconds: 60, auth: 3, default: 10_000 };
+  const rateLimit = {
+    windowSeconds: 60,
+    auth: 3,
+    default: 10_000,
+    account: 10_000,
+    accountWindowSeconds: 60,
+  };
 
   it('shares the counter between instances and separates clients', async () => {
     const [one, two] = await Promise.all([startApp({ rateLimit }), startApp({ rateLimit })]);
@@ -44,6 +50,30 @@ describe('rate limiting', () => {
     expect(await statuses(spoof('10.9.0.1'))).toEqual([401, 401, 401, 401]);
     expect(await statuses(spoof('10.8.0.1'))).toEqual([401, 401, 401, 429]);
     await trusted.close();
+  });
+
+  it('counts a whole IPv6 /64 as one client', async () => {
+    const limited = await startApp({ rateLimit });
+    const calls = [1, 2, 3, 4].map((i) => attempt(limited, `2001:db8::${i}`));
+    expect(await statuses(calls)).toEqual([401, 401, 401, 429]);
+    expect((await attempt(limited, '2001:db8:0:1::1')).statusCode).toBe(401);
+    await limited.close();
+  });
+
+  it('limits attempts on one account from any address', async () => {
+    const limited = await startApp({ rateLimit: { ...rateLimit, account: 3 } });
+    const email = `${randomUUID()}@example.com`;
+    const login = (i: number, address: string) =>
+      limited.inject({
+        method: 'POST',
+        url: '/api/v1/auth/login',
+        remoteAddress: `10.1.0.${i}`,
+        payload: { email: address, password: 'whatever' },
+      });
+    const calls = [1, 2, 3, 4].map((i) => login(i, i % 2 ? email : email.toUpperCase()));
+    expect(await statuses(calls)).toEqual([401, 401, 401, 429]);
+    expect((await login(5, `${randomUUID()}@example.com`)).statusCode).toBe(401);
+    await limited.close();
   });
 
   it('keeps limiting in memory while Redis is down', async () => {

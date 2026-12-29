@@ -1,7 +1,20 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  NotContains,
+  ValidateIf,
+} from 'class-validator';
 import { TASK_STATUSES, type Task, type TaskStatus } from '../domain/task.js';
+
+// PostgreSQL text cannot store this character.
+const NUL = '\0';
 
 // Unlike @IsOptional(), an explicit null is still rejected.
 const IfPresent = () => ValidateIf((_object, value) => value !== undefined);
@@ -11,12 +24,14 @@ export class CreateTaskDto {
   @IsString()
   @MinLength(1)
   @MaxLength(200)
+  @NotContains(NUL)
   title!: string;
 
   @ApiPropertyOptional({ maxLength: 2000 })
   @IfPresent()
   @IsString()
   @MaxLength(2000)
+  @NotContains(NUL)
   description?: string;
 }
 
@@ -33,12 +48,14 @@ export class EditTaskDto extends VersionedDto {
   @IsString()
   @MinLength(1)
   @MaxLength(200)
+  @NotContains(NUL)
   title?: string;
 
   @ApiPropertyOptional({ maxLength: 2000 })
   @IfPresent()
   @IsString()
   @MaxLength(2000)
+  @NotContains(NUL)
   description?: string;
 }
 

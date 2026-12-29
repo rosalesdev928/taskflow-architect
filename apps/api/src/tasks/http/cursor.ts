@@ -9,7 +9,8 @@ export function encodeCursor(cursor: TaskCursor): string {
 export function decodeCursor(value: string): TaskCursor {
   const [date = '', id = ''] = Buffer.from(value, 'base64url').toString().split('|');
   const createdAt = new Date(date);
-  if (Number.isNaN(createdAt.getTime()) || !isUUID(id)) {
+  // Dates beyond four-digit years are valid in JavaScript but may not fit in PostgreSQL.
+  if (!/^\d{4}-/.test(date) || Number.isNaN(createdAt.getTime()) || !isUUID(id)) {
     throw new AppError('invalid', 'The cursor is not valid');
   }
   return { createdAt, id };
