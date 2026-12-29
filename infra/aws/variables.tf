@@ -21,7 +21,7 @@ variable "image_tag" {
 variable "high_availability" {
   type        = bool
   default     = false
-  description = "Survives the loss of a zone: replicas of every service and store. Costs about three times more."
+  description = "Survives the loss of a zone: replicas of every service and store, at a higher cost.."
 }
 
 variable "domain" {
