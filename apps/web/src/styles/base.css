@@ -438,21 +438,9 @@ progress::-moz-progress-bar {
   font-size: 0.9375rem;
 }
 
-.brand svg {
-  width: 1.375rem;
-  height: 1.375rem;
-}
-
-.brand rect {
-  fill: var(--accent);
-}
-
-.brand path {
-  fill: none;
-  stroke: #ffffff;
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.brand img {
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 .centered {
