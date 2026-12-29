@@ -11,6 +11,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { appModule } from './app.module.js';
 import type { AppConfig } from './config.js';
 import { sendProblem } from './shared/http/problem.filter.js';
+import { correlation } from './shared/infrastructure/correlation.js';
 
 const NEST_LEVELS: LogLevel[] = ['fatal', 'error', 'warn', 'log'];
 
@@ -37,6 +38,10 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
 
   adapter.getInstance().addHook('onRequest', async (request, reply) => {
     reply.header('x-request-id', request.id);
+  });
+  // After body parsing, which would otherwise lose the asynchronous context.
+  adapter.getInstance().addHook('preHandler', (request, _reply, done) => {
+    correlation.run(request.id, done);
   });
   await app.register(helmet, {
     contentSecurityPolicy: {

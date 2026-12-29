@@ -65,6 +65,49 @@ const migrations: Record<string, Migration> = {
       await sql`ALTER TABLE app.tasks ADD COLUMN idempotency_fingerprint text`.execute(db);
     },
   },
+  '003_outbox_and_reports': {
+    async up(db) {
+      await sql`
+        CREATE TABLE app.outbox (
+          id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+          event_id uuid NOT NULL UNIQUE,
+          type text NOT NULL,
+          payload jsonb NOT NULL,
+          created_at timestamptz(3) NOT NULL DEFAULT now(),
+          published_at timestamptz(3)
+        )
+      `.execute(db);
+      await sql`
+        CREATE INDEX outbox_pending_idx ON app.outbox (id) WHERE published_at IS NULL
+      `.execute(db);
+      await sql`
+        CREATE INDEX outbox_published_idx ON app.outbox (published_at)
+          WHERE published_at IS NOT NULL
+      `.execute(db);
+      await sql`
+        CREATE TABLE app.report_requests (
+          id uuid PRIMARY KEY,
+          user_id uuid NOT NULL REFERENCES app.users ON DELETE CASCADE,
+          requested_at timestamptz(3) NOT NULL
+        )
+      `.execute(db);
+      await sql`CREATE INDEX report_requests_user_idx ON app.report_requests (user_id)`.execute(db);
+      await sql`
+        CREATE TABLE analytics.reports (
+          report_id uuid PRIMARY KEY,
+          user_id uuid NOT NULL,
+          status text NOT NULL CHECK (status IN ('completed', 'failed')),
+          pending integer,
+          completed integer,
+          avg_resolution_seconds double precision,
+          generated_at timestamptz(3) NOT NULL,
+          error text,
+          CHECK (status = 'failed' OR (pending IS NOT NULL AND completed IS NOT NULL))
+        )
+      `.execute(db);
+      await sql`GRANT SELECT ON analytics.reports TO taskflow_api`.execute(db);
+    },
+  },
 };
 
 /** Applies pending migrations and returns their names. */

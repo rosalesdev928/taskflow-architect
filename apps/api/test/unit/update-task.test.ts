@@ -17,7 +17,7 @@ function repository(overrides: Partial<TaskRepository> = {}) {
       saved.push(updated);
       return true;
     },
-    delete: async () => true,
+    delete: async () => null,
     ...overrides,
   };
   return { tasks, saved };

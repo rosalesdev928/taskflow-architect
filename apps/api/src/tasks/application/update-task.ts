@@ -1,4 +1,5 @@
 import type { Clock } from '../../shared/application/clock.js';
+import type { UnitOfWork } from '../../shared/application/unit-of-work.js';
 import { AppError } from '../../shared/domain/app-error.js';
 import {
   changeTaskStatus,
@@ -7,8 +8,9 @@ import {
   type TaskChanges,
   type TaskStatus,
 } from '../domain/task.js';
+import { taskEvent } from '../domain/task-events.js';
 import { GetTask } from './get-task.js';
-import type { TaskRepository } from './ports.js';
+import type { TaskRepository, TaskStores } from './ports.js';
 
 interface TaskRef {
   userId: string;
@@ -46,11 +48,20 @@ export class EditTask {
 
 export class ChangeTaskStatus {
   constructor(
-    private readonly tasks: TaskRepository,
+    private readonly unitOfWork: UnitOfWork<TaskStores>,
     private readonly now: Clock,
   ) {}
 
   execute(ref: TaskRef, status: TaskStatus): Promise<Task> {
-    return modify(this.tasks, ref, (task) => changeTaskStatus(task, status, this.now()));
+    return this.unitOfWork.run(async ({ tasks, events }) => {
+      let wasCompleted = false;
+      const updated = await modify(tasks, ref, (task) => {
+        wasCompleted = task.status === 'completed';
+        return changeTaskStatus(task, status, this.now());
+      });
+      if (status === 'completed') await events.append(taskEvent('task.completed', updated));
+      else if (wasCompleted) await events.append(taskEvent('task.reopened', updated));
+      return updated;
+    });
   }
 }

@@ -1,3 +1,4 @@
+import type { EventOutbox } from '../../shared/application/events.js';
 import type { Task, TaskStatus } from '../domain/task.js';
 
 export interface TaskCursor {
@@ -31,7 +32,12 @@ export interface TaskRepository {
   list(query: TaskQuery): Promise<Task[]>;
   /** False when the stored version is no longer `expectedVersion`. */
   update(task: Task, expectedVersion: number): Promise<boolean>;
-  delete(userId: string, id: string): Promise<boolean>;
+  /** Returns the deleted task, or null when there was none. */
+  delete(userId: string, id: string): Promise<Task | null>;
 }
 
-export const TASK_REPOSITORY = Symbol('TaskRepository');
+/** What a task change writes in one transaction. */
+export interface TaskStores {
+  tasks: TaskRepository;
+  events: EventOutbox;
+}

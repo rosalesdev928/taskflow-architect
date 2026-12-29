@@ -1,7 +1,8 @@
-import { Kysely, PostgresDialect } from 'kysely';
+import { type Generated, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { AppConfig } from '../../config.js';
 import type { TaskStatus } from '../../tasks/domain/task.js';
+import type { EventEnvelope } from '../application/events.js';
 
 export interface Database {
   'app.users': { id: string; email: string; password_hash: string; created_at: Date };
@@ -26,6 +27,26 @@ export interface Database {
     created_at: Date;
     updated_at: Date;
     completed_at: Date | null;
+  };
+  'app.report_requests': { id: string; user_id: string; requested_at: Date };
+  'app.outbox': {
+    id: Generated<string>;
+    event_id: string;
+    type: string;
+    payload: EventEnvelope;
+    created_at: Generated<Date>;
+    published_at: Date | null;
+  };
+  /** Written by the worker; the API role can only read it. */
+  'analytics.reports': {
+    report_id: string;
+    user_id: string;
+    status: 'completed' | 'failed';
+    pending: number | null;
+    completed: number | null;
+    avg_resolution_seconds: number | null;
+    generated_at: Date;
+    error: string | null;
   };
 }
 

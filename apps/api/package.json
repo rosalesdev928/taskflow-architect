@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
-    "test:integration": "vitest run --project integration"
+    "test:integration": "vitest run --project integration",
+    "relay": "npm run build && node --env-file=../../.env dist/relay.js"
   },
   "devDependencies": {
     "@types/pg": "8.23.1",
@@ -27,11 +28,14 @@
     "@nestjs/platform-fastify": "12.8.0",
     "@nestjs/swagger": "12.2.0",
     "@node-rs/argon2": "2.2.2",
+    "@taskflow/contracts": "1.0.0",
+    "amqplib": "2.4.5",
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
     "jose": "6.3.1",
     "kysely": "0.29.10",
     "pg": "8.23.1",
+    "pino": "10.4.0",
     "redis": "6.4.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"

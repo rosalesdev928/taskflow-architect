@@ -74,13 +74,14 @@ export class KyselyTaskRepository implements TaskRepository {
     return result.numUpdatedRows === 1n;
   }
 
-  async delete(userId: string, id: string): Promise<boolean> {
-    const result = await this.db
+  async delete(userId: string, id: string): Promise<Task | null> {
+    const row = await this.db
       .deleteFrom('app.tasks')
       .where('id', '=', id)
       .where('user_id', '=', userId)
+      .returningAll()
       .executeTakeFirst();
-    return result.numDeletedRows === 1n;
+    return row ? toTask(row) : null;
   }
 }
 
