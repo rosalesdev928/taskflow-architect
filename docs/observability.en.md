@@ -6,7 +6,13 @@
 docker compose -f compose.yaml -f compose.observability.yaml up --build --wait -d
 ```
 
-Open <http://localhost:3030>, sign in with `admin` and the value of `GRAFANA_PASSWORD` in `.env`, and look for the **TaskFlow** dashboard. It is optional: without this file, the application works the same.
+Open <http://localhost:3030>, sign in with `admin` and the password, and look for the **TaskFlow** dashboard. The password is `GRAFANA_PASSWORD` in `.env`; without that file it was generated, and this command shows it:
+
+```bash
+docker compose run --rm --entrypoint cat secrets /secrets/values/GRAFANA_PASSWORD
+```
+
+Observability is optional: without `compose.observability.yaml`, the application works the same.
 
 ```mermaid
 flowchart LR
