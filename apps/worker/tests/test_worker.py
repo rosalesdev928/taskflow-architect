@@ -278,7 +278,8 @@ def test_stops_while_the_database_is_down_and_keeps_the_event(system: System) ->
     stop.set()
     thread.join(timeout=10)
     assert not thread.is_alive()
-    assert system.waiting(QUEUE) == 1
+    # RabbitMQ gives the message back shortly after the connection closes.
+    eventually(lambda: system.waiting(QUEUE) == 1)
     system.start()
     assert system.report(user)[1] == 1
 
