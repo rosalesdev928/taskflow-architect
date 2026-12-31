@@ -228,6 +228,8 @@ def test_gives_up_after_five_attempts_and_can_be_replayed(system: System) -> Non
 
     for _ in range(25):  # Looking must never use up the message.
         assert replay(system.parameters, TOPOLOGY, limit=10, dry_run=True) == 1
+        # RabbitMQ gives the message back shortly after the connection closes.
+        eventually(lambda: system.waiting(DEAD_LETTER_QUEUE) == 1)
     system.start()
     assert replay(system.parameters, TOPOLOGY, limit=10, dry_run=False) == 1
     eventually(lambda: system.find_report(report_id) == ("completed", 0, 0, None, None))
