@@ -6,7 +6,13 @@
 docker compose -f compose.yaml -f compose.observability.yaml up --build --wait -d
 ```
 
-Abre <http://localhost:3030>, entra con `admin` y el valor de `GRAFANA_PASSWORD` en `.env`, y busca el panel **TaskFlow**. Es opcional: sin este archivo, la aplicación funciona igual.
+Abre <http://localhost:3030>, entra con `admin` y la contraseña, y busca el panel **TaskFlow**. La contraseña es `GRAFANA_PASSWORD` de `.env`; si no usas ese archivo, se generó sola y la muestra este comando:
+
+```bash
+docker compose run --rm --entrypoint cat secrets /secrets/values/GRAFANA_PASSWORD
+```
+
+La observabilidad es opcional: sin `compose.observability.yaml`, la aplicación funciona igual.
 
 ```mermaid
 flowchart LR

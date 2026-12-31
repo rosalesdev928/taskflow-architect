@@ -18,6 +18,15 @@ Las contraseñas se generan solas en el primer arranque; no hay ninguna en el c�
 
 Para sumar métricas, trazas y paneles, o si algo no arranca, mira [Ejecutar el proyecto](docs/running.md).
 
+Para detenerlo: `docker compose down`. Los datos se conservan.
+
+## Recorrido de dos minutos
+
+1. Crea una cuenta, agrega unas tareas y arrástralas a **Completadas**.
+2. Entra a **Resumen** y genera el reporte: lo calcula el worker de Python con los eventos que recibió por la cola.
+3. Detén el worker con `docker compose stop worker` y pide otro reporte. La aplicación sigue funcionando y el reporte espera.
+4. Arráncalo con `docker compose start worker`: el reporte se completa solo.
+
 ## Arquitectura
 
 ```mermaid
@@ -46,6 +55,15 @@ Guardar una tarea y avisar al worker ocurre en una sola transacción. Si RabbitM
 | Strategy              | El worker elige el manejador según el tipo de evento, sin cadenas de `if`. |
 
 Los motivos, las alternativas descartadas y cómo se aplica SOLID están en [Arquitectura](docs/architecture.md).
+
+## Pruebas
+
+```bash
+npm ci
+npm test
+```
+
+Prueban los contratos, la API y el frontend. Hace falta Node.js 22 o superior y Docker, porque la API se prueba con PostgreSQL, Redis y RabbitMQ reales. También hay pruebas del worker, de caja negra, de navegador, de infraestructura y de carga: ver [Pruebas](docs/testing.md).
 
 ## Documentos
 

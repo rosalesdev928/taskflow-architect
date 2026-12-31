@@ -4,7 +4,7 @@
 
 ## Summary
 
-Last full run: December 29, 2026.
+Last full run: December 31, 2026.
 
 | Suite            | Tests        | Tool                       | Needs                       |
 | ---------------- | ------------ | -------------------------- | --------------------------- |
@@ -15,7 +15,7 @@ Last full run: December 29, 2026.
 | Frontend         | 77           | Vitest and Testing Library | Nothing                     |
 | Black box        | 85           | pytest                     | The running system          |
 | Browser          | 21           | Playwright and axe         | The running system          |
-| Infrastructure   | 9            | Bash script                | The running system          |
+| Infrastructure   | 12           | Bash script                | The running system          |
 | Load             | 7 thresholds | k6                         | Docker and k6               |
 
 The integration tests use real PostgreSQL, Redis and RabbitMQ in temporary containers, not simulations.

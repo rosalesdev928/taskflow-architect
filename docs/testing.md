@@ -4,7 +4,7 @@
 
 ## Resumen
 
-Última ejecución completa: 29 de diciembre de 2026.
+Última ejecución completa: 31 de diciembre de 2026.
 
 | Suite            | Pruebas    | Herramienta              | Necesita                  |
 | ---------------- | ---------- | ------------------------ | ------------------------- |
@@ -15,7 +15,7 @@
 | Frontend         | 77         | Vitest y Testing Library | Nada                      |
 | Caja negra       | 85         | pytest                   | El sistema en marcha      |
 | Navegador        | 21         | Playwright y axe         | El sistema en marcha      |
-| Infraestructura  | 9          | Script de Bash           | El sistema en marcha      |
+| Infraestructura  | 12         | Script de Bash           | El sistema en marcha      |
 | Carga            | 7 umbrales | k6                       | Docker y k6               |
 
 Las de integración usan PostgreSQL, Redis y RabbitMQ reales en contenedores temporales, no simulaciones.

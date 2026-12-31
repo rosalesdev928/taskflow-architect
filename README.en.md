@@ -20,6 +20,15 @@ The passwords are generated on the first start; there are none in the code. Open
 
 To add metrics, traces and dashboards, or if something does not start, see [Running the project](docs/running.en.md).
 
+To stop it: `docker compose down`. The data is kept.
+
+## Two-minute tour
+
+1. Create an account, add a few tasks and drag them to **Completed**.
+2. Open **Overview** and generate the report: the Python worker computes it from the events it received through the queue.
+3. Stop the worker with `docker compose stop worker` and ask for another report. The application keeps working and the report waits.
+4. Start it with `docker compose start worker`: the report completes by itself.
+
 ## Architecture
 
 ```mermaid
@@ -48,6 +57,15 @@ Saving a task and telling the worker about it happen in a single transaction. If
 | Strategy             | The worker picks the handler by event type, without chains of `if`.    |
 
 The reasons, the rejected alternatives and how SOLID applies are in [Architecture](docs/architecture.en.md).
+
+## Tests
+
+```bash
+npm ci
+npm test
+```
+
+They cover the contracts, the API and the frontend. They need Node.js 22 or later and Docker, because the API is tested with real PostgreSQL, Redis and RabbitMQ. There are also worker, black-box, browser, infrastructure and load tests: see [Testing](docs/testing.en.md).
 
 ## Documents
 
